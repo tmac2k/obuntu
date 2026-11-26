@@ -5,10 +5,12 @@ and it stays resident: Alt+Space only shows the launcher's window.
 
 | File | What it is |
 | --- | --- |
-| `shell.qml` | the root: the launcher |
+| `shell.qml` | the root: the launcher, and one bar per output |
 | `Launcher.qml` | the launcher window, its keys and its IPC (`obuntu-menu`) |
 | `Catalog.qml` | everything the launcher can find, the ranking and the usage counts |
 | `Fuzzy.js` | fuzzy matching |
+| `Bar.qml` | the top bar: logo, workspaces, clock, volume, network, battery |
+| `Niri.qml` | niri's workspaces, from `niri msg --json event-stream` |
 | `Theme.qml` | the current theme's colors, from `~/.config/obuntu/current/palette.json` |
 | `helper/menu-commands` | reads the command files and prints them as JSON |
 | `helper/menu-run` | runs a picked item, and shows a notification if it fails |
@@ -89,3 +91,13 @@ printed to stderr. For a command you want to watch, run it in Ghostty
 A later file's command with the same `id` replaces an earlier one's, so a file
 of yours can override an example.
 
+## The bar
+
+One bar per output, on the top edge, in the theme's colors and
+JetBrainsMono Nerd Font:
+
+- left: the Obuntu button (opens the launcher), then that output's niri
+  workspaces, the focused one highlighted. Click one to go there.
+- centre: the clock. Hover it for the date.
+- right: volume (PipeWire; scroll to change it, click to mute), network
+  (NetworkManager), battery (UPower; hidden on a machine without one).

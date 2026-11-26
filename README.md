@@ -5,8 +5,8 @@ Wayland session with a keyboard launcher, a top bar and one-command themes.
 It is added as a **second** session at the login screen. GNOME stays
 installed, stays the default, and is never changed.
 
-> Status: milestones 1 to 3 (the niri session, the theme manager and the
-> launcher). The bar and the full installer UI follow in milestones 4 and 5.
+> Status: milestones 1 to 4 (the niri session, the theme manager, the
+> launcher and the bar). The full installer UI follows in milestone 5.
 
 ## Install
 
@@ -35,15 +35,16 @@ Then log out, click the gear on the login screen, and pick **Niri**.
 | Super+Shift+E | log out |
 
 Options: `--yes` (accept defaults, roll back on failure),
-`--only session,extras,themes`, `--dry-run`, `--no-tui`.
+`--only session,extras,themes,shell`, `--dry-run`, `--no-tui`.
 
-The installer has three categories, all on by default:
+The installer has four categories, all on by default:
 
 | Category | Installs |
 | --- | --- |
 | `session` | niri, built from source, as a second login-screen session |
 | `extras` | Ghostty, btop, htop, Neovim, Vim, Starship, fzf (apt) and JetBrainsMono Nerd Font |
 | `themes` | the theme manager, and every themed app wired to it. Always makes sure Ghostty is installed |
+| `shell` | Quickshell, built from source into `~/.local/bin`, running the launcher and the top bar (workspaces, clock, volume, network, battery) |
 
 ## Themes
 

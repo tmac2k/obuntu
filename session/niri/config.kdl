@@ -62,8 +62,8 @@ environment {
 
 // Session programs. They are Wayland clients, so they exit with niri and never
 // run in the GNOME session. Nothing goes in ~/.config/autostart.
-// Quickshell runs the launcher. It stays resident, so Alt+Space only shows
-// its window.
+// Quickshell runs the launcher and the bar. It stays resident, so Alt+Space
+// only shows the launcher's window.
 spawn-sh-at-startup "exec ~/.local/bin/obuntu shell"
 spawn-sh-at-startup "exec ~/.local/bin/obuntu wallpaper"
 spawn-sh-at-startup "f=~/.config/obuntu/current/mako; if [ -f \"$f\" ]; then exec mako -c \"$f\"; else exec mako; fi"
@@ -74,9 +74,9 @@ window-rule {
     clip-to-geometry true
 }
 
-// Quickshell's launcher and bar.
+// Quickshell's launcher floats over everything, with a shadow.
 layer-rule {
-    match namespace="^obuntu-"
+    match namespace="^obuntu-launcher$"
     shadow { on; }
 }
 
