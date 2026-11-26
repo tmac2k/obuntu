@@ -73,6 +73,18 @@ journal_undo_run "$run4" >/dev/null 2>&1
 check "user edit kept" 'grep -q "my edit" "$HOME/.config/app/conf"'
 check "user edit reported" '[[ " ${UNDO_KEPT[*]} " == *"/.config/app/conf"* ]]'
 
+# Asked (not --yes): the diff is shown and "Restore original" honoured.
+journal_open_run
+j_write "$TMP/src1" "$HOME/.config/app/conf"
+echo "another edit" >>"$HOME/.config/app/conf"
+run5=$JOURNAL_RUN
+choose() { echo "$1" >>"$TMP/asked"; echo "Restore original"; }
+journal_undo_run "$run5" >"$TMP/undo5.out" 2>&1
+unset -f choose
+check "edited file: the user is asked" 'grep -q "What should happen to $HOME/.config/app/conf" "$TMP/asked"'
+check "edited file: the diff is shown" 'grep -q "^    +another edit" "$TMP/undo5.out"'
+check "edited file: original restored on request" '! grep -q "another edit" "$HOME/.config/app/conf"'
+
 # Undo is idempotent.
 journal_undo_run "$run1"
 check "second undo is a no-op" 'grep -q "my edit" "$HOME/.config/app/conf"'

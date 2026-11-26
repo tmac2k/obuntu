@@ -12,6 +12,8 @@ OBUNTU_REPO=$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd)
 . "$OBUNTU_REPO/lib/common.sh"
 # shellcheck source=lib/journal.sh
 . "$OBUNTU_REPO/lib/journal.sh"
+# shellcheck source=lib/tui.sh
+. "$OBUNTU_REPO/lib/tui.sh"
 # shellcheck source=versions.env
 . "$OBUNTU_REPO/versions.env"
 OBUNTU_SOURCE=$OBUNTU_DATA/source
@@ -40,7 +42,8 @@ Usage: ./install.sh [options]
   --yes          accept the defaults: install, and roll back on a failure
   --only LIST    comma-separated categories: ${ALL_CATEGORIES[*]}
   --dry-run      print the plan and change nothing
-  --no-tui       plain prompts (the text console fallback)
+  --no-tui       plain prompts (the text console fallback; also used
+                 without a terminal or when gum can't be fetched)
   -h, --help     this text
 EOF
 }
@@ -63,7 +66,8 @@ export NO_TUI
 
 preflight() {
   local problems=0 free_gb
-  info "Obuntu $OBUNTU_VERSION: system check"
+  tui_logo "Obuntu $OBUNTU_VERSION: an Omarchy-style niri session next to GNOME"
+  tui_heading "System check"
   # shellcheck disable=SC1091
   . /etc/os-release
   if [[ ${ID:-} == ubuntu && ${VERSION_ID:-} == 26.04 ]]; then ok "Ubuntu $VERSION_ID"
@@ -89,30 +93,45 @@ preflight() {
 
 # ---- 2. Categories ----
 
+declare -A CATEGORY_LABEL=(
+  [session]="Session: niri (built from source) as a second login session"
+  [shell]="Shell: the Quickshell launcher and top bar"
+  [themes]="Themes: the theme manager and every themed app wired to it"
+  [extras]="Extras: Ghostty · btop · htop · Neovim · Vim · Starship · fzf · Nerd Font"
+)
+# The order the checklist shows them in. (No commas in the labels: gum
+# takes the preselected ones as a comma-separated list.)
+SHOW_ORDER=(session shell themes extras)
+
 CATEGORIES=()
 choose_categories() {
-  local c
+  local c offer=() picked=()
   if [[ -n $ONLY ]]; then
-    IFS=, read -r -a CATEGORIES <<<"$ONLY"
-    for c in "${CATEGORIES[@]}"; do
+    IFS=, read -r -a picked <<<"$ONLY"
+    for c in "${picked[@]}"; do
       [[ " ${ALL_CATEGORIES[*]} " == *" $c "* ]] || die "unknown category '$c' (have: ${ALL_CATEGORIES[*]})"
     done
-  else
-    CATEGORIES=("${ALL_CATEGORIES[@]}")
   fi
-  # Keep the install order whatever order --only gave.
-  local ordered=()
-  for c in "${ALL_CATEGORIES[@]}"; do [[ " ${CATEGORIES[*]} " == *" $c "* ]] && ordered+=("$c"); done
-  CATEGORIES=("${ordered[@]}")
-  local kept=()
-  for c in "${CATEGORIES[@]}"; do
-    if "${c}_present"; then ok "$c: already installed, left off"
-    else kept+=("$c")
+  tui_heading "What to install"
+  for c in "${SHOW_ORDER[@]}"; do
+    [[ -n $ONLY && " ${picked[*]} " != *" $c "* ]] && continue
+    if "${c}_present"; then ok "${CATEGORY_LABEL[$c]} (already installed, left off)"
+    else offer+=("$c|${CATEGORY_LABEL[$c]}")
     fi
   done
-  CATEGORIES=("${kept[@]}")
-  if [[ ${#CATEGORIES[@]} -eq 0 ]]; then
+  if ((${#offer[@]} == 0)); then
     ok "nothing to install"; exit 0
+  fi
+  if [[ -n $ONLY ]]; then
+    picked=(); for c in "${offer[@]}"; do picked+=("${c%%|*}"); done
+  else
+    mapfile -t picked < <(tui_checklist "Space toggles, Enter goes on:" "${offer[@]}")
+  fi
+  # Keep the install order whatever order they were picked in.
+  CATEGORIES=()
+  for c in "${ALL_CATEGORIES[@]}"; do [[ " ${picked[*]} " == *" $c "* ]] && CATEGORIES+=("$c"); done
+  if [[ ${#CATEGORIES[@]} -eq 0 ]]; then
+    say "Nothing picked; nothing changed."; exit 0
   fi
   for c in "${CATEGORIES[@]}"; do
     local why
@@ -123,9 +142,8 @@ choose_categories() {
 
 # ---- 3. Review ----
 
-review() {
+review_text() {
   local c f
-  info "Review"
   say "Categories: ${CATEGORIES[*]}"
   for c in "${CATEGORIES[@]}"; do
     say ""
@@ -134,7 +152,9 @@ review() {
       themes_todo | sed 's/^\([a-z]*\)|/    \1: /'
     fi
     say "[$c] apt packages to install:"
-    "${c}_missing_packages" | tr '\n' ' ' | fold -s -w 76 | sed 's/^/    /'; echo
+    if [[ -n $("${c}_missing_packages") ]]; then "${c}_missing_packages" | tr '\n' ' ' | fold -s -w 76 | sed 's/^/    /'; echo
+    else echo "    (none)"
+    fi
     say "[$c] files under /usr:"
     "${c}_root_files" | sed 's/^/    /' | grep . || echo "    (none)"
     say "[$c] files in \$HOME:"
@@ -149,16 +169,54 @@ review() {
   say "GNOME is not changed: no gsettings, no autostart entries, no /etc files,"
   say "and the login screen's default session stays as it is."
   say "Restore point: $OBUNTU_RESTORE/<timestamp>/   Undo: ./uninstall.sh"
-  [[ $OBUNTU_DRY_RUN == 1 ]] && { say ""; say "Dry run: nothing was changed."; exit 0; }
+}
+
+details_text() {
+  say "Pinned sources (a build refuses to start unless the checked-out commit matches):"
+  say "    niri $NIRI_TAG ($NIRI_COMMIT)"
+  say "    Quickshell $QUICKSHELL_TAG ($QUICKSHELL_COMMIT)"
+  say "    JetBrainsMono Nerd Font $NERDFONT_TAG (SHA-256 $NERDFONT_SHA256)"
+  ((TUI)) && say "    gum $GUM_VERSION, in $GUM_DIR/ (deleted by uninstall.sh)"
+  say "Before anything changes, the restore point records: the dpkg package list,"
+  say "gsettings and dconf, the login screen's default session, and checksums of"
+  say "every file above. A journal line is written (and synced) before each change."
+  say "Build cache: $OBUNTU_CACHE/build (uninstall.sh --purge deletes it)"
+  say "Log of this run: $OBUNTU_LOG"
+}
+
+# review: 0 to go ahead, 2 to pick the categories again.
+review() {
+  tui_heading "Review"
+  if ((TUI)); then
+    review_text | gum style --border normal --border-foreground "$TUI_DIM" --padding "0 1" --
+  else
+    review_text
+  fi
+  if [[ $OBUNTU_DRY_RUN == 1 ]]; then say ""; say "Dry run: nothing was changed."; exit 0; fi
   local ans
   while :; do
-    ans=$(choose "Go ahead?" "Yes, install" "Change" "Details")
+    ans=$(choose "Go ahead?" "Yes, install" "Change" "Details") || { say "Cancelled; nothing changed."; exit 1; }
     case $ans in
       "Yes, install") return 0 ;;
-      Change) say "Re-run with --only <categories> to pick what to install."; exit 0 ;;
-      Details) say "Log for this run: $OBUNTU_LOG"; say "Pinned: niri $NIRI_TAG ($NIRI_COMMIT), Quickshell $QUICKSHELL_TAG ($QUICKSHELL_COMMIT)" ;;
+      Change) ONLY=''; return 2 ;;
+      Details) echo; details_text; echo ;;
     esac
   done
+}
+
+# Timeshift, or a btrfs or ZFS root: offer a system snapshot first. Optional,
+# never required, and not journaled (it is your safety net, not Obuntu's).
+offer_snapshot() {
+  local fstype cmd=()
+  fstype=$(findmnt -n -o FSTYPE / 2>/dev/null || true)
+  if have timeshift; then cmd=(timeshift --create --comments "before Obuntu $(timestamp)")
+  elif [[ $fstype == btrfs ]] && have snapper; then cmd=(snapper create --description "before Obuntu")
+  elif [[ $fstype == zfs ]] && have zfs; then cmd=(zfs snapshot "$(findmnt -n -o SOURCE /)@obuntu-$(timestamp)")
+  else return 0
+  fi
+  [[ $OBUNTU_YES == 1 ]] && return 0
+  confirm "Take a system snapshot first with ${cmd[0]}? (optional)" n || return 0
+  run_sudo "${cmd[@]}" || warn "the snapshot failed; going on without it"
 }
 
 # ---- 4. Progress ----
@@ -173,15 +231,48 @@ copy_source() {
   j_link "$OBUNTU_SOURCE/bin/obuntu" "$OBUNTU_BIN/obuntu"
 }
 
+# Ask for the sudo password once, before the progress screen, and keep it
+# fresh while the steps run (a prompt would fight the spinner).
+_sudo_keepalive=''
+sudo_upfront() {
+  local c need=0
+  for c in "${CATEGORIES[@]}"; do [[ -n $("${c}_sudo_commands") ]] && need=1; done
+  ((need)) || return 0
+  say "Some steps need sudo; it asks for your password once, now."
+  run_sudo -v || die "sudo is needed for the commands listed in the review"
+  ( while kill -0 "$$" 2>/dev/null; do sleep 50; sudo -n -v 2>/dev/null || exit; done ) &
+  _sudo_keepalive=$!
+}
+
+# The state folder holds the journals, so it can't be journaled itself.
+# Which of its parents (~/.local/state, ~/.local) it had to create is noted
+# in it instead, and uninstall.sh removes those too if they are empty.
+state_dir_create() {
+  local d=$OBUNTU_STATE made=()
+  [[ -d $d ]] && return 0
+  while [[ ! -e $d ]]; do made+=("$d"); d=$(dirname -- "$d"); done
+  mkdir -p -- "$OBUNTU_STATE"
+  printf '%s\n' "${made[@]:1}" >"$OBUNTU_STATE/created-parents"
+}
+
 CURRENT_STEP=''
 DONE_STEPS=()
 
 run_step() {
   local fn=$1 label=$2
   CURRENT_STEP=$label
-  info "$label"
-  "$fn"
-  ok "$label"
+  if ((TUI)); then
+    tui_spin_start "$label"
+    log "==> $label"
+    # The step's output goes to the log; on_failure puts the terminal back.
+    "$fn" >>"$OBUNTU_LOG" 2>&1
+    tui_spin_stop
+    ok "$label"
+  else
+    info "$label"
+    "$fn"
+    ok "$label"
+  fi
   DONE_STEPS+=("$label")
 }
 
@@ -189,16 +280,29 @@ on_failure() {
   local status=$?
   trap - ERR
   set +e
+  exec 1>&3 2>&4
+  tui_spin_stop
+  printf '  %s✗%s %s\n' "$_c_red" "$_c_off" "${CURRENT_STEP:-setup}"
   err "step failed: ${CURRENT_STEP:-setup} (exit $status). Log: $OBUNTU_LOG"
+  ((TUI)) && { say "The end of the log:"; tail -n 12 "$OBUNTU_LOG" | sed 's/^/    /'; }
   [[ -n $JOURNAL_RUN ]] || exit "$status"
   local ans
-  ans=$(choose "What now?" "Roll back this run" "Keep what worked")
+  ans=$(choose "What now?" "Roll back this run" "Keep what worked") || ans="Roll back this run"
   if [[ $ans == "Roll back this run" ]]; then
-    info "Rolling back"
+    tui_heading "Rolling back"
     journal_undo_run "$JOURNAL_RUN" 1
     if ((UNDO_FAILED == 0)); then
       rm -rf -- "$JOURNAL_RUN"
-      rmdir -- "$OBUNTU_RESTORE" 2>/dev/null || true
+      if rmdir -- "$OBUNTU_RESTORE" 2>/dev/null; then
+        # No install left: the state folder goes too, and the log with it,
+        # so keep a copy of the log in /tmp.
+        local saved
+        saved=$(mktemp "${TMPDIR:-/tmp}/obuntu-install-$(timestamp).XXXX.log")
+        cp -- "$OBUNTU_LOG" "$saved" 2>/dev/null
+        state_remove
+        OBUNTU_LOG=$saved
+        say "Log of this run: $OBUNTU_LOG"
+      fi
       ok "rolled back; the system is as it was before this run"
     else
       err "some actions could not be undone; run ./uninstall.sh to retry"
@@ -209,16 +313,33 @@ on_failure() {
   exit "$status"
 }
 
+cleanup() {
+  tui_spin_stop
+  [[ -n $_sudo_keepalive ]] && kill "$_sudo_keepalive" 2>/dev/null
+  return 0
+}
+
 main() {
+  exec 3>&1 4>&2
+  trap cleanup EXIT
+  tui_init
   preflight
-  choose_categories
   if [[ $OBUNTU_DRY_RUN != 1 ]]; then
+    state_dir_create
     mkdir -p -- "$OBUNTU_LOGS"
     OBUNTU_LOG=$OBUNTU_LOGS/install-$(timestamp).log
   fi
-  review
+  local rc
+  while :; do
+    choose_categories
+    rc=0; review || rc=$?
+    ((rc == 2)) || break
+  done
+  offer_snapshot
+  sudo_upfront
   local paths=() c
   for c in "${CATEGORIES[@]}"; do mapfile -t -O "${#paths[@]}" paths < <("${c}_home_files"); done
+  tui_heading "Installing"
   journal_open_run "${paths[@]}"
   trap on_failure ERR
   run_step copy_source "Copy Obuntu to $OBUNTU_SOURCE"
@@ -234,26 +355,31 @@ main() {
 # ---- 5. Summary ----
 
 summary() {
-  say ""
-  info "Done"
-  local s
-  for s in "${DONE_STEPS[@]}"; do ok "$s"; done
-  cat <<EOF
-
-Next: log out, click the gear on the login screen and pick "Niri".
-GNOME stays the default; pick "Ubuntu" there to go back.
-
-  Super+Return  Ghostty          Alt+Space      launcher
-  Super+H/J/K/L focus            Super+Shift+T  themes
-  Super+Shift+/ all keys
-
-Recovery:
-  ./uninstall.sh                      undo everything Obuntu did
-  ./uninstall.sh --run $(basename -- "$JOURNAL_RUN")   undo only this run
-  From a text console (Ctrl+Alt+F3):  $OBUNTU_SOURCE/uninstall.sh --no-tui
-
-Log: $OBUNTU_LOG
-EOF
+  local lines=() s run
+  run=$(basename -- "$JOURNAL_RUN")
+  lines+=("Obuntu is installed: ${CATEGORIES[*]}" "")
+  for s in "${DONE_STEPS[@]}"; do lines+=("✓ $s"); done
+  if ((${#OBUNTU_NOTES[@]})); then
+    lines+=("" "Left for you:")
+    for s in "${OBUNTU_NOTES[@]}"; do lines+=("  • $s"); done
+  fi
+  lines+=(""
+    "Next: log out, click the gear on the login screen and pick \"Niri\"."
+    "GNOME stays the default; pick \"Ubuntu\" there to go back."
+    ""
+    "  Super+Return   Ghostty        Alt+Space      launcher"
+    "  Super+H/J/K/L  focus          Super+Shift+T  themes"
+    "  Super+Shift+/  every key"
+    ""
+    "Recovery:"
+    "  ./uninstall.sh                      undo everything Obuntu did"
+    "  ./uninstall.sh --run $run   undo only this run"
+    "  obuntu doctor                       check for drift and half-done steps"
+    "  From a text console (Ctrl+Alt+F3):  $OBUNTU_SOURCE/uninstall.sh --no-tui"
+    ""
+    "Log: $OBUNTU_LOG")
+  tui_heading "Done"
+  tui_box "${lines[@]}"
 }
 
 main

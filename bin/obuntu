@@ -11,6 +11,9 @@ usage() {
   cat <<EOF
 Usage: obuntu <command>
 
+  doctor      compare the system with the install journals: missing files,
+              half-done steps, packages removed by hand (--fix undoes the
+              half-done steps)
   shell       run Quickshell with Obuntu's launcher and bar (niri starts it)
   wallpaper   (re)start swaybg with the current theme's wallpaper (niri only)
   version     print the Obuntu version and the pinned niri and Quickshell tags
@@ -49,6 +52,33 @@ cmd_shell() {
   exec "$qs" -n -p "$dir"
 }
 
+cmd_doctor() {
+  # shellcheck source=../lib/journal.sh
+  . "$OBUNTU_SOURCE/lib/journal.sh"
+  # shellcheck source=../lib/doctor.sh
+  . "$OBUNTU_SOURCE/lib/doctor.sh"
+  local fix=0 runs=()
+  [[ ${1:-} == --fix ]] && fix=1
+  [[ -d $OBUNTU_RESTORE ]] && mapfile -t runs < <(find "$OBUNTU_RESTORE" -mindepth 1 -maxdepth 1 -type d | LC_ALL=C sort)
+  if ((${#runs[@]} == 0)); then
+    echo "No Obuntu restore points: nothing installed, nothing to check."; return 0
+  fi
+  info "Checking ${#runs[@]} install run(s) in $OBUNTU_RESTORE"
+  doctor_check "${runs[@]}"
+  if ((DOCTOR_PROBLEMS == 0)); then ok "no drift: everything Obuntu did is in place"; return 0; fi
+  echo
+  if ((fix && ${#DOCTOR_HALF[@]})); then
+    info "Undoing the half-done steps"
+    doctor_fix
+  elif ((${#DOCTOR_HALF[@]})); then
+    echo "obuntu doctor --fix undoes the half-done steps. For the rest: re-run"
+    echo "./install.sh to put things back, or ./uninstall.sh to take Obuntu out."
+  else
+    echo "Re-run ./install.sh to put things back, or ./uninstall.sh to take Obuntu out."
+  fi
+  return 1
+}
+
 cmd_version() {
   # shellcheck source=../versions.env
   . "$OBUNTU_SOURCE/versions.env"
@@ -58,6 +88,7 @@ cmd_version() {
 }
 
 case ${1:-help} in
+  doctor) shift; cmd_doctor "$@" ;;
   shell) cmd_shell ;;
   wallpaper) cmd_wallpaper ;;
   version | --version) cmd_version ;;

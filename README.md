@@ -5,9 +5,6 @@ Wayland session with a keyboard launcher, a top bar and one-command themes.
 It is added as a **second** session at the login screen. GNOME stays
 installed, stays the default, and is never changed.
 
-> Status: milestones 1 to 4 (the niri session, the theme manager, the
-> launcher and the bar). The full installer UI follows in milestone 5.
-
 ## Install
 
 ```sh
@@ -16,11 +13,22 @@ git clone <this repo> obuntu && cd obuntu
 ./install.sh
 ```
 
-The installer checks the system, shows a review of every apt package, every
-file under `/usr`, every file in your home folder and the full text of every
-`sudo` command, and only then asks to go ahead. niri is built from the tag
-pinned in [`versions.env`](versions.env); the build refuses to start if the
-checked-out commit does not match.
+The installer goes through five screens: a system check (Ubuntu version,
+Wayland and GNOME, free space, sudo), a checklist of categories (what is
+already installed is left off), a review of every apt package, every file
+under `/usr`, every file in your home folder and the full text of every
+`sudo` command ("Yes, install", "Change" or "Details"), the progress of each
+step, and a summary with what is left for you and how to undo it. With
+Timeshift, or a btrfs or ZFS root, the review also offers a system snapshot
+first (optional). niri and Quickshell are built from the tags pinned in
+[`versions.env`](versions.env); a build refuses to start if the checked-out
+commit does not match.
+
+The screens use [gum](https://github.com/charmbracelet/gum): a pinned release
+is downloaded to `~/.cache/obuntu/bin/` and its SHA-256 checked (it is not
+installed system-wide, and uninstall deletes it). Without a network, without
+a terminal, on a text console, or with `--no-tui`, plain prompts do the same
+job. The full log of each run is in `~/.local/state/obuntu/logs/`.
 
 Then log out, click the gear on the login screen, and pick **Niri**.
 
@@ -124,7 +132,8 @@ In your home folder: `~/.config/niri/config.kdl`,
 `~/.config/xdg-desktop-portal/niri-portals.conf`, `~/.config/obuntu/`,
 `~/.local/share/obuntu/` (with the downloaded themes), the daily update timer in
 `~/.config/systemd/user/`, the commands in `~/.local/bin/`, the Nerd Font in
-`~/.local/share/fonts/obuntu-jetbrainsmono-nerd/`, and the build cache in
+`~/.local/share/fonts/obuntu-jetbrainsmono-nerd/`, Quickshell in
+`~/.local/bin/`, and the build cache and the installer's gum in
 `~/.cache/obuntu/`. In the themed apps' own configs, only a marked block of
 lines, a link, or a single setting, which uninstall takes back out even if you
 edited the rest of the file since.
@@ -143,8 +152,15 @@ the run back (the default).
 ```sh
 ./uninstall.sh                    # undo every run, newest first
 ./uninstall.sh --run <timestamp>  # undo one run
-./uninstall.sh --purge            # also delete the niri build cache
+./uninstall.sh --purge            # also delete the niri and Quickshell build cache
+obuntu doctor                     # report drift: missing files, half-done steps,
+                                  # packages removed by hand
+obuntu doctor --fix               # undo the half-done steps (after a crash)
 ```
+
+Even a crash or a power cut in the middle of a step can be undone: each
+change is journaled before it is made, so `uninstall.sh` (or
+`obuntu doctor --fix`) knows what may be half done.
 
 A file you edited after Obuntu wrote it is never overwritten silently: the
 uninstaller shows a diff and asks whether to keep yours, restore the
@@ -163,6 +179,27 @@ original, or save both.
 ```sh
 tests/run.sh      # all tests; none needs root or touches your real home folder
 ```
+
+| Test | Checks |
+| --- | --- |
+| `journal-test.sh` | every journal action is undone exactly; a crash mid-action; edited files are never lost |
+| `themes-test.sh` | the themes category end to end in a throwaway home, and uninstall restores it exactly |
+| `kill-test.sh` | the installer killed (SIGKILL) after each journaled action in turn; uninstall restores the home folder exactly every time |
+| `coexistence-test.sh` | one check per GNOME coexistence rule |
+| `gnome-sync-test.sh` | GNOME's settings are byte-identical after `theme-set` with sync off |
+| `menu-test.sh` | the launcher's command-file reader |
+| `templates.bats` | template rendering for every theme |
+| `names-test.sh` | naming rules |
+
+`tests/vm/roundtrip.sh` runs the checks that need root, on a fresh,
+throwaway Ubuntu 26.04 VM only: a full install and uninstall, a kill during
+each step, and a forced niri checksum failure, each compared with a baseline
+of the package list, `dconf dump /`, `/usr/share/wayland-sessions`,
+`/usr/local` and the home folder.
+
+To work on the launcher and bar, run them against the repository from the
+niri session: `qs -p quickshell` (they reload on save), and
+`OBUNTU_SHELL_DIR=$PWD/quickshell obuntu-menu bench` to time the launcher.
 
 Scripts must pass `bash -n` and `shellcheck`. Pinned upstream versions live
 in `versions.env`.

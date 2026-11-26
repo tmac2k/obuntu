@@ -93,6 +93,8 @@ journal_start() {
   _journal_next=$((_journal_next + 1))
   JOURNAL_ID=$_journal_next
   _journal_append "$(json_obj id "$JOURNAL_ID" state started type "$type" "$@")"
+  # tests/kill-test.sh: die like a power cut, right after action N is journaled.
+  if [[ -n ${OBUNTU_TEST_KILL_AT:-} && $OBUNTU_TEST_KILL_AT == "$JOURNAL_ID" ]]; then kill -9 "$$"; fi
 }
 
 # journal_done [key value ...]  Marks the last started action done.
@@ -408,9 +410,9 @@ _undo_changed_file() {
   warn "$path was changed after Obuntu wrote it."
   if [[ -n $backup && -f $backup ]]; then
     diff -u --label "original (before Obuntu)" --label "yours (now)" -- "$backup" "$path" | sed 's/^/    /' | head -n 80
-    ans=$(choose "What should happen to $path?" "Keep mine" "Restore original" "Save both")
+    ans=$(choose "What should happen to $path?" "Keep mine" "Restore original" "Save both") || ans="Keep mine"
   else
-    ans=$(choose "Obuntu created $path. What should happen to it?" "Keep mine" "Delete it")
+    ans=$(choose "Obuntu created $path. What should happen to it?" "Keep mine" "Delete it") || ans="Keep mine"
   fi
   case $ans in
     "Keep mine") UNDO_KEPT+=("$path"); say "  kept $path" ;;
@@ -527,7 +529,7 @@ _undo_block() {
     say ""
     warn "the Obuntu lines in $path were edited since:"
     _block_text "$path" "$begin" "$end" | sed 's/^/    /'
-    ans=$(choose "Remove that block from $path?" "Keep it" "Remove it")
+    ans=$(choose "Remove that block from $path?" "Keep it" "Remove it") || ans="Keep it"
     [[ $ans == "Remove it" ]] || { UNDO_KEPT+=("$path (Obuntu block)"); return 0; }
   fi
   # The block, and the blank line j_block put before it.

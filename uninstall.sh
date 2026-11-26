@@ -12,7 +12,7 @@ if [[ -z ${OBUNTU_UNINSTALL_COPY:-} ]]; then
   tmp=$(mktemp -d "${TMPDIR:-/tmp}/obuntu-uninstall.XXXXXX")
   mkdir -p -- "$tmp/lib"
   cp -- "$here/uninstall.sh" "$tmp/"
-  cp -- "$here/lib/common.sh" "$here/lib/journal.sh" "$tmp/lib/"
+  cp -- "$here/lib/common.sh" "$here/lib/journal.sh" "$here/lib/tui.sh" "$tmp/lib/"
   OBUNTU_UNINSTALL_COPY=$tmp exec bash "$tmp/uninstall.sh" "$@"
 fi
 trap 'rm -rf -- "$OBUNTU_UNINSTALL_COPY"' EXIT
@@ -21,9 +21,12 @@ lib=$OBUNTU_UNINSTALL_COPY/lib
 . "$lib/common.sh"
 # shellcheck source=lib/journal.sh
 . "$lib/journal.sh"
+# shellcheck source=lib/tui.sh
+. "$lib/tui.sh"
 
 RUN=''
 PURGE=0
+NO_TUI=0
 usage() {
   cat <<EOF
 Usage: uninstall.sh [options]
@@ -31,7 +34,8 @@ Usage: uninstall.sh [options]
   --run TIMESTAMP  undo only that run (see the folders in $OBUNTU_RESTORE)
   --purge          also delete the build cache in $OBUNTU_CACHE
   --yes            no questions: files you changed since are kept
-  --no-tui         plain prompts (always the case for the uninstaller in v1)
+  --no-tui         plain prompts (also used without a terminal, on a text
+                   console, or when the installer's gum is not in the cache)
   -h, --help       this text
 EOF
 }
@@ -41,7 +45,7 @@ while (($#)); do
     --run=*) RUN=${1#*=} ;;
     --purge) PURGE=1 ;;
     --yes | -y) OBUNTU_YES=1 ;;
-    --no-tui) ;;
+    --no-tui) NO_TUI=1 ;;
     -h | --help) usage; exit 0 ;;
     *) usage >&2; exit 2 ;;
   esac
@@ -49,6 +53,8 @@ while (($#)); do
 done
 
 OBUNTU_LOG=$(mktemp "${TMPDIR:-/tmp}/obuntu-uninstall-$(timestamp).XXXX.log")
+# gum only if the installer left it in the cache: uninstall works offline.
+tui_init no-fetch
 
 runs=()
 if [[ -n $RUN ]]; then
@@ -61,7 +67,7 @@ fi
 if ((${#runs[@]} == 0)); then
   say "No Obuntu restore points found; nothing to undo."
 else
-  info "Obuntu uninstall"
+  tui_heading "Obuntu uninstall"
   say "Runs to undo, newest first:"
   for r in "${runs[@]}"; do say "  $(basename -- "$r")"; done
   if [[ ${XDG_CURRENT_DESKTOP:-} == *niri* ]]; then
@@ -71,7 +77,7 @@ else
 fi
 
 for r in "${runs[@]}"; do
-  info "Undoing $(basename -- "$r")"
+  tui_heading "Undoing $(basename -- "$r")"
   before=$UNDO_FAILED
   journal_undo_run "$r" "$PURGE"
   if ((UNDO_FAILED == before)); then rm -rf -- "$r"; ok "undone"
@@ -87,12 +93,10 @@ if [[ -z $RUN && $UNDO_FAILED == 0 ]]; then
       gsettings set "$schema" "$key" "$value" && ok "GNOME $key back to $value"
     done <"$OBUNTU_STATE/gnome-sync.before"
   fi
-  rm -rf -- "$OBUNTU_STATE"
-  rm -rf -- "${OBUNTU_CACHE:?}/bin"           # the installer's gum
   if ((PURGE)); then rm -rf -- "$OBUNTU_CACHE"; fi
-  rmdir -- "$OBUNTU_CACHE" 2>/dev/null || true
+  state_remove
 elif [[ -n $RUN ]]; then
-  rmdir -- "$OBUNTU_RESTORE" 2>/dev/null && rm -rf -- "$OBUNTU_STATE"
+  rmdir -- "$OBUNTU_RESTORE" 2>/dev/null && state_remove
 fi
 
 if ((${#UNDO_KEPT[@]})); then
