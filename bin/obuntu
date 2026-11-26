@@ -31,7 +31,8 @@ cmd_wallpaper() {
   if [[ -e $bg ]]; then
     exec swaybg -i "$bg" -m fill
   fi
-  color=$(sed -n 's/^background *= *"\(#[0-9a-fA-F]\{6\}\)".*/\1/p' "$OBUNTU_CONFIG/current/colors.toml" 2>/dev/null | head -1)
+  color=$(awk -F'\t' '$1 == "background" { print $2; exit }' "$OBUNTU_CONFIG/current/palette.tsv" 2>/dev/null)
+  [[ $color =~ ^#[0-9a-f]{6}$ ]] || color=''
   exec swaybg -c "${color:-#1a1b26}"
 }
 

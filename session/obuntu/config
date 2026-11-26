@@ -1,0 +1,9 @@
+# Obuntu settings. KEY=value lines; read with sed, never run as a script.
+
+# 1 lets theme-set switch GNOME between dark and light to match the theme
+# (org.gnome.desktop.interface color-scheme). Off by default: GNOME is
+# never changed unless you turn this on. Uninstall puts the old value back.
+OBUNTU_GNOME_SYNC=0
+
+# The apps that follow the theme. Remove one to leave it alone.
+#OBUNTU_THEME_APPS="ghostty btop neovim vim vscode niri quickshell mako wallpaper gnome"

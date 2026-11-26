@@ -1,0 +1,16 @@
+#!/usr/bin/env bash
+# obuntu:summary=Print the current theme's display name.
+#
+# Usage: theme-current [--name]
+#   --name   its folder name (rose-pine) instead
+set -euo pipefail
+self=$(readlink -f -- "${BASH_SOURCE[0]}")
+# shellcheck source=../lib/common.sh
+source "$(dirname -- "$self")/../lib/common.sh"
+case "${1:-}" in -h | --help) sed -n "2,/^set -/p" "$self" | sed "\$d; s/^# \\{0,1\\}//"; exit 0 ;; esac
+name="$(current_name)" || die "theme-current: no theme set yet"
+case "${1:-}" in
+  "") display_name "$name"; printf '\n' ;;
+  --name) printf '%s\n' "$name" ;;
+  *) die "theme-current: unknown option $1" ;;
+esac

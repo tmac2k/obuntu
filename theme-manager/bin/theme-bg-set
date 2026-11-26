@@ -1,0 +1,18 @@
+#!/usr/bin/env bash
+# obuntu:summary=Show any image as the wallpaper.
+#
+# Usage: theme-bg-set <image>
+set -euo pipefail
+self=$(readlink -f -- "${BASH_SOURCE[0]}")
+# shellcheck source=../lib/common.sh
+source "$(dirname -- "$self")/../lib/common.sh"
+# shellcheck source=../lib/apply.sh
+source "$LIB/apply.sh"
+case "${1:-}" in -h | --help) sed -n "2,/^set -/p" "$self" | sed "\$d; s/^# \\{0,1\\}//"; exit 0 ;; esac
+[[ -n ${1:-} && -f $1 ]] || die "usage: theme-bg-set <image>"
+is_image "$1" || die "theme-bg-set: not an image: $1"
+mkdir -p "$CURRENT"
+lock_fd "$STATE/theme.lock" 9
+show_background "$(readlink -f -- "$1")"
+exec 9>&-
+if app_enabled wallpaper; then reload_wallpaper; fi

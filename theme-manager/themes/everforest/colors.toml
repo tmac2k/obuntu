@@ -1,0 +1,45 @@
+# Everforest: Omarchy's forest-green palette, warm and low-contrast like
+# sunlight through leaves. Omarchy's own colors.toml sets its accent to
+# the aqua-blue, not the green, so that's what borders and highlights use
+# here too; the rest is the muted reds, yellows, and aquas of the original
+# Everforest colorscheme, with a plain #2c353a backdrop instead of a photo.
+mode = "dark"
+
+accent = "#7fbbb3"
+selection = "#3a515d"
+muted = "#7a8478"
+
+background = "#2c353a"
+dark_background = "#242b2f"
+darker_background = "#1b2023"
+lighter_background = "#343f44"
+
+foreground = "#d3c6aa"
+dark_foreground = "#859289"
+light_foreground = "#dfd4ba"
+bright_foreground = "#ebe3cd"
+
+red = "#e67e80"
+green = "#a7c080"
+yellow = "#dbbc7f"
+orange = "#e69875"
+blue = "#7fbbb3"
+magenta = "#d699b6"
+cyan = "#83c092"
+brown = "#9c7d52"
+
+bright_red = "#ec9ea0"
+bright_green = "#bdd0a0"
+bright_yellow = "#e4cd9f"
+bright_orange = "#ecb298"
+bright_blue = "#9fccc6"
+bright_magenta = "#e0b3c8"
+bright_cyan = "#a2d0ad"
+
+# Editor shades for Vim and Neovim.
+comment = "#859289"
+
+# Window borders: Omarchy's aqua-blue accent at the top left to sage green
+# at the bottom right.
+hyprland_active_border = "rgba(7fbbb3ff) rgba(a7c080ff) 45deg"
+inactive_border = "#343f44"

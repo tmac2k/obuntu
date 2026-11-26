@@ -212,6 +212,130 @@ j_link() {
   journal_done
 }
 
+# j_generated PATH: a file that Obuntu's own commands rewrite all the time
+# (such as current-theme). Recorded before it first exists; undo deletes it
+# whatever it holds.
+j_generated() {
+  [[ -e $1 ]] && return 0
+  journal_start file-create path "$1" generated 1
+  journal_done
+}
+
+# Before an in-place edit, keep a copy of the file in the restore point, so
+# nothing is ever lost even if an inverse below cannot apply.
+_journal_keep_copy() {
+  local f=$1 backup
+  [[ -f $f ]] || return 0
+  backup=$JOURNAL_RUN/files$(readlink -f -- "$f")
+  [[ -e $backup ]] && return 0
+  mkdir -p -- "$(dirname -- "$backup")"
+  cp -a -- "$(readlink -f -- "$f")" "$backup"
+}
+
+OBUNTU_BLOCK_BEGIN=">>> obuntu (added by the Obuntu installer; uninstall.sh removes it)"
+OBUNTU_BLOCK_END="<<< obuntu"
+
+_block_text() { # <file> <begin> <end>: the lines between the markers
+  awk -v b="$2" -v e="$3" '$0 == b { on = 1; next } on && $0 == e { exit } on' "$1"
+}
+
+# j_block FILE LEADER BODY: append BODY between marker comments (LEADER is
+# the file's comment leader: #, --, "). Written in place, so a config that is
+# a symlink (a dotfiles repository) stays one. Undo takes the block out again.
+j_block() {
+  local file=$1 leader=$2 body=$3 begin end created=0
+  begin="$leader $OBUNTU_BLOCK_BEGIN"; end="$leader $OBUNTU_BLOCK_END"
+  if [[ -f $file ]] && grep -qxF -- "$begin" "$file"; then return 0; fi
+  [[ -e $file ]] || created=1
+  j_mkdir "$(dirname -- "$file")"
+  _journal_keep_copy "$file"
+  journal_start block-add path "$file" begin "$begin" end "$end" created "$created" \
+    sha256 "$(printf '%s\n' "$body" | sha256sum | cut -d' ' -f1)"
+  if ((created)); then
+    printf '%s\n%s\n%s\n' "$begin" "$body" "$end" >"$file"
+  else
+    # A blank line first, unless the file ends with one or is empty.
+    if [[ -s $file && -n $(tail -c 1 -- "$file") ]]; then printf '\n' >>"$file"; fi
+    if [[ -s $file && -n $(tail -n 1 -- "$file") ]]; then printf '\n' >>"$file"; fi
+    printf '%s\n%s\n%s\n' "$begin" "$body" "$end" >>"$file"
+  fi
+  journal_done
+}
+
+# key = value files (btop.conf). conf_get prints the value, or fails if unset.
+conf_get() { [[ -f $1 ]] && grep -qE "^$2[[:space:]]*=" "$1" && sed -n "s/^$2[[:space:]]*=[[:space:]]*//p" "$1" | tail -n 1; }
+conf_put() { # <file> <key> <value>, in place
+  local tmp
+  tmp=$(mktemp)
+  if grep -qE "^$2[[:space:]]*=" "$1"; then
+    awk -v k="$2" -v v="$3" '$0 ~ "^" k "[ \t]*=" { print k " = " v; next } { print }' "$1" >"$tmp"
+  else
+    cat -- "$1" >"$tmp"; printf '%s = %s\n' "$2" "$3" >>"$tmp"
+  fi
+  cat -- "$tmp" >"$1"; rm -f -- "$tmp"
+}
+conf_del() {
+  local tmp
+  tmp=$(mktemp)
+  awk -v k="$2" '$0 !~ "^" k "[ \t]*=" { print }' "$1" >"$tmp"
+  cat -- "$tmp" >"$1"; rm -f -- "$tmp"
+}
+
+# j_conf_set FILE KEY VALUE: set one line; undo puts the old value back if
+# the line still has Obuntu's value (an app or you may have changed it since).
+j_conf_set() {
+  local file=$1 key=$2 value=$3 old had=1 created=0
+  [[ -e $file ]] || created=1
+  old=$(conf_get "$file" "$key") || had=0
+  [[ $had == 1 && $old == "$value" ]] && return 0
+  j_mkdir "$(dirname -- "$file")"
+  _journal_keep_copy "$file"
+  journal_start conf-set path "$file" key "$key" old "${old:-}" had "$had" new "$value" created "$created"
+  [[ -e $file ]] || : >"$file"
+  conf_put "$file" "$key" "$value"
+  journal_done
+}
+
+# j_json_set FILE KEY JSON: one top-level key of a JSON file (VS Code's
+# settings.json), with jq. A file jq can't parse (comments, trailing commas)
+# is left alone: returns 2 so the caller can say what to set by hand.
+j_json_set() {
+  local file=$1 key=$2 value=$3 old='' had=0 created=0 tmp
+  if [[ -e $file ]]; then
+    jq -e 'type == "object"' "$file" >/dev/null 2>&1 || return 2
+    if [[ $(jq --arg k "$key" 'has($k)' "$file") == true ]]; then had=1; old=$(jq -c --arg k "$key" '.[$k]' "$file"); fi
+  else
+    created=1
+  fi
+  [[ $had == 1 && $old == "$(jq -c -n --argjson v "$value" '$v')" ]] && return 0
+  j_mkdir "$(dirname -- "$file")"
+  _journal_keep_copy "$file"
+  journal_start json-set path "$file" key "$key" old "$old" had "$had" new "$(jq -c -n --argjson v "$value" '$v')" created "$created"
+  [[ -e $file ]] || printf '{}\n' >"$file"
+  tmp=$(mktemp)
+  jq --indent 4 --arg k "$key" --argjson v "$value" '.[$k] = $v' "$file" >"$tmp" && cat -- "$tmp" >"$file"
+  rm -f -- "$tmp"
+  journal_done
+}
+
+# j_json_array_add FILE ID ENTRY: add ENTRY to a JSON array (VS Code's
+# extensions.json), replacing any entry with .identifier.id == ID.
+j_json_array_add() {
+  local file=$1 id=$2 entry=$3 created=0 tmp
+  if [[ -e $file ]]; then
+    jq -e 'type == "array"' "$file" >/dev/null 2>&1 || return 2
+  else
+    created=1
+  fi
+  _journal_keep_copy "$file"
+  journal_start json-array-add path "$file" id "$id" created "$created"
+  [[ -e $file ]] || printf '[]\n' >"$file"
+  tmp=$(mktemp)
+  jq -c --arg id "$id" --argjson e "$entry" 'map(select(.identifier.id != $id)) + [$e]' "$file" >"$tmp" && cat -- "$tmp" >"$file"
+  rm -f -- "$tmp"
+  journal_done
+}
+
 # j_root_install SRC DEST MODE: a root-owned file under /usr. Refuses to
 # replace a file that is not identical (it belongs to something else).
 j_root_install() {
@@ -306,6 +430,7 @@ _undo_one() {
         return 0
       fi
       [[ -e $path || -L $path ]] || return 0
+      if [[ ${JR[$id.generated]:-0} == 1 ]]; then rm -f -- "$path"; return 0; fi
       cur=$(sha256_of "$path")
       if [[ $cur == "${JR[$id.sha256]}" ]]; then rm -f -- "$path"
       else _undo_changed_file "$path" ""
@@ -345,8 +470,84 @@ _undo_one() {
       if [[ $purge == 1 && -n ${JR[$id.cache]:-} ]]; then rm -rf -- "${JR[$id.cache]}"; fi ;;
     apt-install)
       _undo_apt "$id" || return 1 ;;
+    block-add)
+      _undo_block "$id" ;;
+    conf-set)
+      [[ -f $path ]] || return 0
+      cur=$(conf_get "$path" "${JR[$id.key]}") || cur=''
+      if [[ $cur != "${JR[$id.new]}" ]]; then
+        warn "$path: ${JR[$id.key]} was changed since Obuntu set it; leaving it"; return 0
+      fi
+      if [[ ${JR[$id.had]} == 1 ]]; then conf_put "$path" "${JR[$id.key]}" "${JR[$id.old]}"
+      else conf_del "$path" "${JR[$id.key]}"
+      fi
+      # A file Obuntu made that holds nothing else now.
+      if [[ ${JR[$id.created]} == 1 && -z $(grep -vE '^[[:space:]]*(#|$)' "$path") ]]; then rm -f -- "$path"; fi ;;
+    json-set)
+      _undo_json_set "$id" ;;
+    json-array-add)
+      [[ -f $path ]] || return 0
+      local tmp
+      tmp=$(mktemp)
+      if jq -c --arg id "${JR[$id.id]}" 'map(select(.identifier.id != $id))' "$path" >"$tmp" 2>/dev/null; then
+        if [[ ${JR[$id.created]} == 1 && $(tr -d '[:space:]' <"$tmp") == '[]' ]]; then rm -f -- "$path"
+        else cat -- "$tmp" >"$path"
+        fi
+      else
+        warn "$path is not valid JSON any more; remove the ${JR[$id.id]} entry by hand"; UNDO_KEPT+=("$path")
+      fi
+      rm -f -- "$tmp" ;;
     *) warn "unknown journal action '$type' (id $id); skipping" ;;
   esac
+}
+
+_undo_block() {
+  local id=$1 path=${JR[$1.path]} begin=${JR[$1.begin]} end=${JR[$1.end]} sha ans tmp
+  [[ -f $path ]] && grep -qxF -- "$begin" "$path" || return 0
+  sha=$(_block_text "$path" "$begin" "$end" | sha256sum | cut -d' ' -f1)
+  if [[ $sha != "${JR[$id.sha256]}" ]]; then
+    say ""
+    warn "the Obuntu lines in $path were edited since:"
+    _block_text "$path" "$begin" "$end" | sed 's/^/    /'
+    ans=$(choose "Remove that block from $path?" "Keep it" "Remove it")
+    [[ $ans == "Remove it" ]] || { UNDO_KEPT+=("$path (Obuntu block)"); return 0; }
+  fi
+  # The block, and the blank line j_block put before it.
+  tmp=$(mktemp)
+  awk -v b="$begin" -v e="$end" '
+    $0 == b { skip = 1; held = 0; next }
+    skip { if ($0 == e) skip = 0; next }
+    { if (held) print ""; held = 0; if ($0 == "") { held = 1; next } print }
+    END { if (held && !dropped_tail) print "" }' "$path" >"$tmp"
+  if [[ ${JR[$id.created]} == 1 && -z $(tr -d '[:space:]' <"$tmp") ]]; then
+    rm -f -- "$path"
+  else
+    cat -- "$tmp" >"$path"
+  fi
+  rm -f -- "$tmp"
+}
+
+_undo_json_set() {
+  local id=$1 path=${JR[$1.path]} key=${JR[$1.key]} cur tmp
+  [[ -f $path ]] || return 0
+  if ! jq -e 'type == "object"' "$path" >/dev/null 2>&1; then
+    warn "$path can't be read as plain JSON any more; set $key back by hand (it was ${JR[$id.old]:-unset})"
+    UNDO_KEPT+=("$path ($key)"); return 0
+  fi
+  cur=$(jq -c --arg k "$key" '.[$k]' "$path")
+  if [[ $cur != "${JR[$id.new]}" ]]; then
+    warn "$path: $key was changed since Obuntu set it; leaving it"; return 0
+  fi
+  tmp=$(mktemp)
+  if [[ ${JR[$id.had]} == 1 ]]; then
+    jq --indent 4 --arg k "$key" --argjson v "${JR[$id.old]}" '.[$k] = $v' "$path" >"$tmp"
+  else
+    jq --indent 4 --arg k "$key" 'del(.[$k])' "$path" >"$tmp"
+  fi
+  if [[ ${JR[$id.created]} == 1 && $(tr -d '[:space:]' <"$tmp") == '{}' ]]; then rm -f -- "$path"
+  else cat -- "$tmp" >"$path"
+  fi
+  rm -f -- "$tmp"
 }
 
 _undo_apt() {

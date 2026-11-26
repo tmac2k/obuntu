@@ -16,10 +16,18 @@ OBUNTU_REPO=$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd)
 . "$OBUNTU_REPO/versions.env"
 OBUNTU_SOURCE=$OBUNTU_DATA/source
 OBUNTU_VERSION=$(cat "$OBUNTU_REPO/VERSION" 2>/dev/null || echo dev)
+# shellcheck source=theme-manager/lib/vscode.sh
+. "$OBUNTU_REPO/theme-manager/lib/vscode.sh"
 # shellcheck source=steps/session.sh
 . "$OBUNTU_REPO/steps/session.sh"
+# shellcheck source=steps/extras.sh
+. "$OBUNTU_REPO/steps/extras.sh"
+# shellcheck source=steps/themes.sh
+. "$OBUNTU_REPO/steps/themes.sh"
 
-ALL_CATEGORIES=(session)       # shell, themes and extras arrive in later milestones
+# In install order: extras before themes, so the apps it installs get themed.
+# The shell category (Quickshell launcher and bar) arrives in milestone 3.
+ALL_CATEGORIES=(session extras themes)
 ONLY=''
 NO_TUI=0
 
@@ -90,6 +98,10 @@ choose_categories() {
   else
     CATEGORIES=("${ALL_CATEGORIES[@]}")
   fi
+  # Keep the install order whatever order --only gave.
+  local ordered=()
+  for c in "${ALL_CATEGORIES[@]}"; do [[ " ${CATEGORIES[*]} " == *" $c "* ]] && ordered+=("$c"); done
+  CATEGORIES=("${ordered[@]}")
   local kept=()
   for c in "${CATEGORIES[@]}"; do
     if "${c}_present"; then ok "$c: already installed, left off"
@@ -115,17 +127,21 @@ review() {
   say "Categories: ${CATEGORIES[*]}"
   for c in "${CATEGORIES[@]}"; do
     say ""
+    if [[ $c == themes ]]; then
+      say "[$c] apps to wire to the theme:"
+      themes_todo | sed 's/^\([a-z]*\)|/    \1: /'
+    fi
     say "[$c] apt packages to install:"
     "${c}_missing_packages" | tr '\n' ' ' | fold -s -w 76 | sed 's/^/    /'; echo
     say "[$c] files under /usr:"
-    "${c}_root_files" | sed 's/^/    /'
+    "${c}_root_files" | sed 's/^/    /' | grep . || echo "    (none)"
     say "[$c] files in \$HOME:"
     "${c}_home_files" | while read -r f; do
-      if [[ -e $f ]]; then echo "    $f (exists: backed up, then replaced)"; else echo "    $f (new)"; fi
+      if [[ -e $f ]]; then echo "    $f (exists: a copy is kept; uninstall takes Obuntu's change back out)"; else echo "    $f (new)"; fi
     done
-    say "    $OBUNTU_SOURCE/ (Obuntu's own files) and $OBUNTU_BIN/obuntu"
+    [[ $c == session ]] && say "    $OBUNTU_SOURCE/ (Obuntu's own files) and $OBUNTU_BIN/obuntu"
     say "[$c] commands run with sudo:"
-    "${c}_sudo_commands" | sed 's/^/    /'
+    "${c}_sudo_commands" | sed 's/^/    /' | grep . || echo "    (none)"
   done
   say ""
   say "GNOME is not changed: no gsettings, no autostart entries, no /etc files,"

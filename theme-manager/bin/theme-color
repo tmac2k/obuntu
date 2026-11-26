@@ -1,0 +1,28 @@
+#!/usr/bin/env bash
+# obuntu:summary=Print a color of the current theme, or its whole palette.
+#
+# Usage: theme-color [--file colors.toml] <key>   one value: theme-color accent
+#        theme-color [--file colors.toml] --all   every key<TAB>value line
+set -euo pipefail
+self=$(readlink -f -- "${BASH_SOURCE[0]}")
+# shellcheck source=../lib/common.sh
+source "$(dirname -- "$self")/../lib/common.sh"
+file="$CURRENT/colors.toml"
+key=""
+while (($#)); do
+  case "$1" in
+    --file) shift; file="${1:?theme-color: --file needs a path}" ;;
+    --all) key=--all ;;
+    -h | --help) sed -n "2,/^set -/p" "$self" | sed "\$d; s/^# \{0,1\}//"; exit 0 ;;
+    -*) die "theme-color: unknown option $1" ;;
+    *) key="$1" ;;
+  esac
+  shift
+done
+[[ -n "$key" ]] || die "usage: theme-color [--file colors.toml] <key> | --all"
+[[ -f "$file" ]] || die "theme-color: no colors.toml at $file"
+if [[ "$key" == --all ]]; then resolve_palette "$file"
+else
+  resolve_palette "$file" | awk -F'\t' -v k="$key" '$1 == k { print $2; f = 1; exit } END { exit !f }' \
+    || die "theme-color: no color named $key"
+fi

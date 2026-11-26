@@ -1,0 +1,15 @@
+#!/usr/bin/env bash
+# obuntu:summary=List every theme, built-in and yours, by display name.
+#
+# Usage: theme-list [--names]
+#   --names   folder names (rose-pine) instead of display names
+set -euo pipefail
+self=$(readlink -f -- "${BASH_SOURCE[0]}")
+# shellcheck source=../lib/common.sh
+source "$(dirname -- "$self")/../lib/common.sh"
+case "${1:-}" in -h | --help) sed -n "2,/^set -/p" "$self" | sed "\$d; s/^# \\{0,1\\}//"; exit 0 ;; esac
+case "${1:-}" in
+  "") theme_names | while IFS= read -r name; do display_name "$name"; printf '\n'; done ;;
+  --names) theme_names ;;
+  *) die "theme-list: unknown option $1" ;;
+esac

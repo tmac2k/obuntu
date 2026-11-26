@@ -64,7 +64,7 @@ environment {
 // run in the GNOME session. Nothing goes in ~/.config/autostart.
 spawn-sh-at-startup "command -v qs >/dev/null && exec qs -p ~/.local/share/obuntu/quickshell"
 spawn-sh-at-startup "exec ~/.local/bin/obuntu wallpaper"
-spawn-at-startup "mako"
+spawn-sh-at-startup "f=~/.config/obuntu/current/mako; if [ -f \"$f\" ]; then exec mako -c \"$f\"; else exec mako; fi"
 spawn-at-startup "swayidle" "-w" "timeout" "600" "swaylock -f" "timeout" "900" "niri msg action power-off-monitors" "before-sleep" "swaylock -f"
 
 window-rule {

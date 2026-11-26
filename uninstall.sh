@@ -80,6 +80,13 @@ for r in "${runs[@]}"; do
 done
 
 if [[ -z $RUN && $UNDO_FAILED == 0 ]]; then
+  # theme-set with OBUNTU_GNOME_SYNC=1 kept GNOME's value from before.
+  if [[ -f $OBUNTU_STATE/gnome-sync.before ]] && have gsettings; then
+    while IFS=$'\t' read -r schema key value; do
+      [[ -n $schema && -n $key ]] || continue
+      gsettings set "$schema" "$key" "$value" && ok "GNOME $key back to $value"
+    done <"$OBUNTU_STATE/gnome-sync.before"
+  fi
   rm -rf -- "$OBUNTU_STATE"
   rm -rf -- "$OBUNTU_CACHE/bin"           # the installer's gum
   if ((PURGE)); then rm -rf -- "$OBUNTU_CACHE"; fi

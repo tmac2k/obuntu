@@ -1,0 +1,20 @@
+#!/usr/bin/env bash
+# obuntu:summary=Switch every themed app, and the wallpaper, to a theme.
+#
+# Usage: theme-set <name>
+#   The name as theme-list shows it ("Rose Pine") or as its folder (rose-pine).
+#   Renders every template into ~/.config/obuntu/current/, then tells each
+#   running app to reload. Quick repeated calls queue up; the last one wins.
+#   OBUNTU_KEEP_BACKGROUND=1 keeps the current wallpaper (theme-refresh).
+set -euo pipefail
+self=$(readlink -f -- "${BASH_SOURCE[0]}")
+# shellcheck source=../lib/common.sh
+source "$(dirname -- "$self")/../lib/common.sh"
+# shellcheck source=../lib/apply.sh
+source "$LIB/apply.sh"
+case "${1:-}" in -h | --help) sed -n "2,/^set -/p" "$self" | sed "\$d; s/^# \\{0,1\\}//"; exit 0 ;; esac
+[[ -n ${1:-} ]] || die "usage: theme-set <name> (theme-list shows them)"
+name="$(normalize_name "$1")" || die "theme-set: not a theme name: '$1'"
+theme_exists "$name" || die "theme-set: no theme named $name (theme-list shows them)"
+apply_theme "$name" "${OBUNTU_KEEP_BACKGROUND:-0}"
+printf 'Theme: %s\n' "$(display_name "$name")"

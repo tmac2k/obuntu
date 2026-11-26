@@ -1,0 +1,27 @@
+#!/usr/bin/env bash
+# obuntu:summary=Pick a theme in the terminal and switch to it.
+#
+# Usage: theme-pick
+#   With fzf, a filterable list with each theme's colors as a preview;
+#   otherwise a numbered menu. In the niri session the launcher has the same
+#   list (Super+Shift+T).
+set -euo pipefail
+self=$(readlink -f -- "${BASH_SOURCE[0]}")
+# shellcheck source=../lib/common.sh
+source "$(dirname -- "$self")/../lib/common.sh"
+case "${1:-}" in -h | --help) sed -n "2,/^set -/p" "$self" | sed "\$d; s/^# \\{0,1\\}//"; exit 0 ;; esac
+current="$(current_name || true)"
+mapfile -t names < <(theme_names)
+if command -v fzf >/dev/null && [[ -t 0 ]]; then
+  position=1
+  for ((i = 0; i < ${#names[@]}; i++)); do [[ "${names[i]}" != "$current" ]] || position=$((i + 1)); done
+  choice="$(for n in "${names[@]}"; do printf '%s\t%s\n' "$n" "$(display_name "$n")"; done \
+    | fzf --delimiter='\t' --with-nth=2 --prompt='Theme > ' --layout=reverse \
+        --bind "load:pos($position)" --preview "$LIB/preview.sh {1}" --preview-window=right,50% \
+    | cut -f1)" || exit 0
+else
+  PS3="Theme (current: $(display_name "${current:-none}")): "
+  select choice in "${names[@]}"; do [[ -n "$choice" ]] && break; done
+fi
+[[ -n "${choice:-}" ]] || exit 0
+exec "$THEME_ROOT/bin/theme-set" "$choice"
