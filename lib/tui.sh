@@ -32,14 +32,23 @@ _gum_arch() {
   esac
 }
 
+# gum_cached: the cached gum is the pinned one. The cache records the
+# tarball's checksum and the binary's, and the binary is hashed again each
+# time rather than trusted because the record matches.
+gum_cached() {
+  local arch want
+  arch=$(_gum_arch) || return 1
+  want=${GUM_SHA256[$arch]}
+  [[ -x $GUM_DIR/gum && -f $GUM_DIR/gum.sha256 &&
+    $(<"$GUM_DIR/gum.sha256") == "$want $(sha256_of "$GUM_DIR/gum")" ]]
+}
+
 # gum_fetch: put the pinned gum in $GUM_DIR, or fail.
 gum_fetch() {
   local arch url tmp want
+  gum_cached && return 0
   arch=$(_gum_arch) || return 1
   want=${GUM_SHA256[$arch]}
-  if [[ -x $GUM_DIR/gum && -f $GUM_DIR/gum.sha256 && $(<"$GUM_DIR/gum.sha256") == "$want" ]]; then
-    return 0
-  fi
   have curl || return 1
   url=https://github.com/charmbracelet/gum/releases/download/v$GUM_VERSION/gum_${GUM_VERSION}_Linux_$arch.tar.gz
   tmp=$(mktemp -d) || return 1
@@ -55,8 +64,8 @@ gum_fetch() {
     ! install -m 755 -T -- "$(find "$tmp/x" -type f -name gum | head -n 1)" "$GUM_DIR/gum" 2>/dev/null; then
     rm -rf -- "$tmp"; return 1
   fi
-  # The tarball's checksum, so a later run reuses the binary without a fetch.
-  printf '%s\n' "$want" >"$GUM_DIR/gum.sha256"
+  # So a later run reuses the binary without a fetch.
+  printf '%s %s\n' "$want" "$(sha256_of "$GUM_DIR/gum")" >"$GUM_DIR/gum.sha256"
   rm -rf -- "$tmp"
 }
 
@@ -69,7 +78,7 @@ tui_init() {
   [[ ${TERM:-dumb} == linux || ${TERM:-dumb} == dumb ]] && return 0
   if [[ -n $OBUNTU_GUM && -x $OBUNTU_GUM ]]; then TUI=1; return 0; fi
   if [[ ${1:-} == no-fetch ]]; then
-    [[ -x $GUM_DIR/gum ]] || return 0
+    gum_cached || return 0
   else
     gum_fetch || { dim "(gum unavailable; plain prompts)"; return 0; }
   fi

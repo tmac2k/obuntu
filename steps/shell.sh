@@ -104,6 +104,12 @@ shell_step_build() {
     err "Quickshell $QUICKSHELL_TAG checksum mismatch: expected commit $QUICKSHELL_COMMIT, got $head"
     return 1
   fi
+  # A cached clone is reused: its files must be the commit's too, since the
+  # build that comes next runs what is there, and its binary is installed.
+  if [[ -n $(git -C "$QS_SRC" status --porcelain 2>/dev/null) ]]; then
+    err "the Quickshell source in $QS_SRC has local changes; delete that folder and run again"
+    return 1
+  fi
   ok "Quickshell $QUICKSHELL_TAG source verified ($head)"
   info "Building Quickshell $QUICKSHELL_TAG (several minutes; log: $OBUNTU_LOG)"
   {

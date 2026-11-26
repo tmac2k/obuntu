@@ -58,6 +58,7 @@ tui_init no-fetch
 
 runs=()
 if [[ -n $RUN ]]; then
+  [[ $RUN =~ ^[0-9]{8}T[0-9]{6}$ ]] || die "--run takes a restore point's name, such as 20261126T213903"
   [[ -d $OBUNTU_RESTORE/$RUN ]] || die "no restore point $RUN in $OBUNTU_RESTORE"
   runs=("$OBUNTU_RESTORE/$RUN")
 elif [[ -d $OBUNTU_RESTORE ]]; then

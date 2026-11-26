@@ -66,6 +66,23 @@ source_sync() {
 
 valid_theme_name() { [[ $1 =~ ^[a-z0-9][a-z0-9._+-]*$ && ${#1} -le 64 ]]; }
 
+# An image from upstream: JPEG, PNG or WebP only (the formats the sources
+# use; the rarer decoders are where image-parser bugs tend to be), checked by
+# its first bytes rather than its name, and at most 50 MB.
+FETCHED_IMAGE_MAX=$((50 * 1024 * 1024))
+fetched_image_ok() {
+  local f=$1 ext=${1##*.} size magic
+  size=$(stat -c %s -- "$f" 2>/dev/null) || return 1
+  ((size > 0 && size <= FETCHED_IMAGE_MAX)) || return 1
+  magic=$(head -c 12 -- "$f" | od -An -tx1 | tr -d ' \n')
+  case ${ext,,} in
+    jpg | jpeg) [[ $magic == ffd8ff* ]] ;;
+    png) [[ $magic == 89504e470d0a1a0a* ]] ;;
+    webp) [[ $magic == 52494646????????57454250 ]] ;;
+    *) return 1 ;;
+  esac
+}
+
 # Hard links where possible: the wallpapers take no extra space.
 _copy() { cp -l -- "$1" "$2" 2>/dev/null || cp -- "$1" "$2"; }
 
@@ -86,7 +103,7 @@ add_theme() {
     [[ -s $dest/btop.theme ]] || rm -f -- "$dest/btop.theme"
   fi
   for f in "$src"/preview.*; do
-    [[ -f $f && ! -L $f ]] && is_image "$f" && { _copy "$f" "$dest/${f##*/}"; break; }
+    [[ -f $f && ! -L $f ]] && fetched_image_ok "$f" && { _copy "$f" "$dest/${f##*/}"; break; }
   done
   # Omarchy marks a light theme with light.mode; colors.toml may not say.
   if [[ -f $dest/light.mode && -f $dest/colors.toml ]] && ! grep -qE '^[[:space:]]*mode[[:space:]]*=' "$dest/colors.toml"; then
@@ -97,7 +114,7 @@ add_theme() {
     [[ -d $bd && ! -L $bd ]] || continue
     for f in "$bd"/*; do
       [[ -f $f && ! -L $f && $f != *$'\n'* ]] || continue
-      is_image "$f" || continue
+      fetched_image_ok "$f" || continue
       mkdir -p -- "$dest/backgrounds"
       [[ -e $dest/backgrounds/${f##*/} ]] || _copy "$f" "$dest/backgrounds/${f##*/}"
     done

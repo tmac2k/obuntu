@@ -17,7 +17,7 @@ if command -v fzf >/dev/null && [[ -t 0 ]]; then
   for ((i = 0; i < ${#names[@]}; i++)); do [[ "${names[i]}" != "$current" ]] || position=$((i + 1)); done
   choice="$(for n in "${names[@]}"; do printf '%s\t%s\n' "$n" "$(display_name "$n")"; done \
     | fzf --delimiter='\t' --with-nth=2 --prompt='Theme > ' --layout=reverse \
-        --bind "load:pos($position)" --preview "$LIB/preview.sh {1}" --preview-window=right,50% \
+        --bind "load:pos($position)" --preview "$(printf '%q' "$LIB/preview.sh") {1}" --preview-window=right,50% \
     | cut -f1)" || exit 0
 else
   PS3="Theme (current: $(display_name "${current:-none}")): "

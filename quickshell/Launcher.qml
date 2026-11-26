@@ -238,6 +238,7 @@ Scope {
                         anchors.verticalCenter: parent.verticalCenter
                         spacing: 6
                         Text {
+                            textFormat: Text.PlainText
                             text: ""
                             color: Theme.accent
                             font.family: Theme.font
@@ -254,6 +255,7 @@ Scope {
                                 radius: 6
                                 color: Theme.accent
                                 Text {
+                                    textFormat: Text.PlainText
                                     id: crumb
                                     anchors.centerIn: parent
                                     text: modelData.title
@@ -291,6 +293,7 @@ Scope {
                         }
 
                         Text {
+                            textFormat: Text.PlainText
                             visible: !input.text
                             text: launcher.level ? "Search " + launcher.level.title : "Search apps, commands and themes"
                             color: Theme.muted
@@ -395,6 +398,7 @@ Scope {
                                 }
                             }
                             Text {
+                                textFormat: Text.PlainText
                                 anchors.centerIn: parent
                                 visible: row.modelData.kind !== "theme" && appIcon.status !== Image.Ready
                                 text: row.modelData.glyph || ""
@@ -412,6 +416,7 @@ Scope {
                             anchors.verticalCenter: parent.verticalCenter
                             spacing: 1
                             Text {
+                                textFormat: Text.PlainText
                                 width: parent.width
                                 elide: Text.ElideRight
                                 text: launcher.path === "themes" && row.modelData.name ? row.modelData.name : row.modelData.title
@@ -420,6 +425,7 @@ Scope {
                                 font.pixelSize: 15
                             }
                             Text {
+                                textFormat: Text.PlainText
                                 width: parent.width
                                 visible: text.length > 0
                                 elide: Text.ElideRight
@@ -432,6 +438,7 @@ Scope {
 
                         // Right edge: where it lives, or that Tab opens it.
                         Text {
+                            textFormat: Text.PlainText
                             id: side
                             anchors.right: parent.right
                             anchors.rightMargin: 12
@@ -460,6 +467,7 @@ Scope {
                 }
 
                 Text {
+                    textFormat: Text.PlainText
                     visible: list.count === 0
                     width: parent.width
                     height: 44
@@ -476,6 +484,7 @@ Scope {
                     width: parent.width
                     height: 18
                     Text {
+                        textFormat: Text.PlainText
                         anchors.left: parent.left
                         anchors.leftMargin: 4
                         text: launcher.message || (Catalog.problems.length
@@ -488,6 +497,7 @@ Scope {
                         width: parent.width - keys.implicitWidth - 16
                     }
                     Text {
+                        textFormat: Text.PlainText
                         id: keys
                         anchors.right: parent.right
                         anchors.rightMargin: 4

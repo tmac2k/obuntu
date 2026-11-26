@@ -403,6 +403,24 @@ _journal_load() {
 UNDO_FAILED=0
 UNDO_KEPT=()
 
+# The only places Obuntu puts root-owned files (steps/session.sh). Undo runs
+# sudo on paths read back from a journal in $HOME, so a damaged or tampered
+# journal must not be able to point it anywhere else.
+ROOT_PREFIXES=(/usr/local /usr/share/wayland-sessions)
+_root_path_ok() {
+  local p=$1 pre
+  [[ $p == /* && $p != *$'\n'* && $p != *//* ]] || return 1
+  case /$p/ in */../* | */./*) return 1 ;; esac
+  for pre in "${ROOT_PREFIXES[@]}"; do
+    [[ $p == "$pre" || $p == "$pre"/* ]] && return 0
+  done
+  return 1
+}
+_root_refuse() {
+  warn "the journal names $1 for a root action; that is outside ${ROOT_PREFIXES[*]}, so it is left alone"
+  UNDO_KEPT+=("$1")
+}
+
 # Ask what to do with a file the user changed after Obuntu wrote it.
 _undo_changed_file() {
   local path=$1 backup=$2 ans
@@ -435,6 +453,7 @@ _undo_one() {
     file-create)
       if [[ ${JR[$id.root]:-0} == 1 ]]; then
         [[ -e $path ]] || return 0
+        _root_path_ok "$path" || { _root_refuse "$path"; return 0; }
         cur=$(sha256_of "$path")
         if [[ $cur == "${JR[$id.sha256]}" || $state == started ]]; then
           run_sudo rm -f -- "$path" || return 1
@@ -464,6 +483,7 @@ _undo_one() {
     dir-create)
       [[ -d $path && ! -L $path ]] || return 0
       if [[ ${JR[$id.root]:-0} == 1 ]]; then
+        _root_path_ok "$path" || { _root_refuse "$path"; return 0; }
         if [[ -z $(ls -A -- "$path" 2>/dev/null) ]]; then run_sudo rmdir -- "$path" || return 1
         else warn "$path is not empty; leaving it"; UNDO_KEPT+=("$path")
         fi
@@ -479,12 +499,15 @@ _undo_one() {
     gsetting-set)
       gsettings set "${JR[$id.schema]}" "${JR[$id.key]}" "${JR[$id.old]}" || return 1 ;;
     source-build)
-      local p
-      for p in ${JR[$id.paths]}; do
+      local p paths=()
+      # Split on spaces only: no glob in a journaled path is ever expanded.
+      read -r -a paths <<<"${JR[$id.paths]:-}"
+      for p in "${paths[@]}"; do
         [[ -e $p || -L $p ]] || continue
         # root 0: a build installed in $HOME (Quickshell); niri's are root's.
         if [[ ${JR[$id.root]:-1} == 0 ]]; then rm -f -- "$p" || return 1
-        else run_sudo rm -f -- "$p" || return 1
+        elif _root_path_ok "$p"; then run_sudo rm -f -- "$p" || return 1
+        else _root_refuse "$p"
         fi
       done
       if [[ $purge == 1 && -n ${JR[$id.cache]:-} ]]; then rm -rf -- "${JR[$id.cache]}"; fi ;;
@@ -579,8 +602,23 @@ _undo_apt() {
     mapfile -t set < <(comm -13 <(baseline_section "$run_dir/baseline.txt" dpkg | cut -f1) \
       <(dpkg_installed_list | cut -f1))
   fi
-  local present=()
-  for p in "${set[@]}"; do pkg_installed "$p" && present+=("$p"); done
+  # Never purge a package that was already there before the run, whatever
+  # the journal says: it is not Obuntu's to take away.
+  local before='' present=()
+  ((${#set[@]})) || return 0
+  [[ -f $run_dir/baseline.txt ]] && before=$(baseline_section "$run_dir/baseline.txt" dpkg | cut -f1)
+  if [[ -z $before ]]; then
+    warn "no package list in $run_dir/baseline.txt; leaving the packages (${set[*]}) installed"
+    UNDO_KEPT+=("packages: ${set[*]}")
+    return 0
+  fi
+  for p in "${set[@]}"; do
+    [[ $p =~ ^[a-z0-9][a-z0-9+.-]*(:[a-z0-9]+)?$ ]] || { warn "skipping '$p': not a package name"; continue; }
+    if grep -qxF -e "$p" -e "${p%%:*}:$(dpkg --print-architecture 2>/dev/null)" -e "${p%%:*}:all" <<<"$before"; then
+      warn "$p was installed before Obuntu; leaving it"; continue
+    fi
+    pkg_installed "$p" && present+=("$p")
+  done
   ((${#present[@]})) || return 0
   # What would apt remove? Anything outside the set depends on these packages.
   sim=$(apt-get -s purge -- "${present[@]}" 2>/dev/null | awk '/^Purg /{print $2}')

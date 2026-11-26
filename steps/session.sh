@@ -95,6 +95,12 @@ session_step_build() {
     err "niri $NIRI_TAG checksum mismatch: expected commit $NIRI_COMMIT, got $head"
     return 1
   fi
+  # A cached clone is reused: its files must be the commit's too, since the
+  # build that comes next runs what is there, and installs it as root.
+  if [[ -n $(git -C "$NIRI_SRC" status --porcelain 2>/dev/null) ]]; then
+    err "the niri source in $NIRI_SRC has local changes; delete that folder and run again"
+    return 1
+  fi
   ok "niri $NIRI_TAG source verified ($head)"
   info "Building niri $NIRI_TAG (several minutes; log: $OBUNTU_LOG)"
   (cd "$NIRI_SRC" && CARGO_HOME=$NIRI_BUILD_ROOT/cargo cargo build --release --locked) >>"$OBUNTU_LOG" 2>&1 || {

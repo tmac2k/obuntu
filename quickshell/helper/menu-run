@@ -11,7 +11,10 @@ err=$(mktemp "${XDG_RUNTIME_DIR:-/tmp}/obuntu-run.XXXXXX") || err=/dev/null
   status=$?
   if ((status != 0)) && command -v notify-send >/dev/null; then
     last=$(grep -v '^[[:space:]]*$' "$err" 2>/dev/null | tail -n 1 | cut -c1-200)
-    notify-send -a Obuntu -u normal "$title failed" "exit $status${last:+: $last}"
+    # mako shows the body as Pango markup: the command's output is text.
+    # (Quoted replacements: Bash 5.2 reads a bare & in one as the match.)
+    esc() { local s=${1//&/"&amp;"}; s=${s//</"&lt;"}; printf '%s' "${s//>/"&gt;"}"; }
+    notify-send -a Obuntu -u normal -- "$(esc "$title") failed" "exit $status${last:+: $(esc "$last")}"
   fi
   [[ $err == /dev/null ]] || rm -f -- "$err"
 ) &

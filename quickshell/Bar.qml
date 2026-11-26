@@ -174,6 +174,7 @@ Scope {
                         border.width: modelData.isUrgent ? 1 : 0
                         border.color: Theme.red
                         Text {
+                            textFormat: Text.PlainText
                             id: label
                             anchors.centerIn: parent
                             text: ws.modelData.name || ws.modelData.idx
@@ -204,6 +205,7 @@ Scope {
 
             // ---- Centre: the clock ----
             Text {
+                textFormat: Text.PlainText
                 anchors.centerIn: parent
                 text: Qt.formatDateTime(clock.date, "ddd d MMM   HH:mm")
                 font.family: Theme.font
@@ -218,6 +220,7 @@ Scope {
                 spacing: 14
 
                 Text {
+                    textFormat: Text.PlainText
                     anchors.verticalCenter: parent.verticalCenter
                     text: bar.volumeGlyph
                     font.family: Theme.font
@@ -233,6 +236,7 @@ Scope {
                 }
 
                 Text {
+                    textFormat: Text.PlainText
                     anchors.verticalCenter: parent.verticalCenter
                     text: bar.netGlyph
                     font.family: Theme.font
@@ -245,6 +249,7 @@ Scope {
                     anchors.verticalCenter: parent.verticalCenter
                     spacing: 4
                     Text {
+                        textFormat: Text.PlainText
                         anchors.verticalCenter: parent.verticalCenter
                         text: bar.batteryGlyph
                         font.family: Theme.font
@@ -252,6 +257,7 @@ Scope {
                         color: !bar.charging && bar.batteryPercent <= 15 ? Theme.red : Theme.barText
                     }
                     Text {
+                        textFormat: Text.PlainText
                         anchors.verticalCenter: parent.verticalCenter
                         text: bar.batteryPercent + "%"
                         font.family: Theme.font

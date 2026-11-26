@@ -89,4 +89,23 @@ check "edited file: original restored on request" '! grep -q "another edit" "$HO
 journal_undo_run "$run1"
 check "second undo is a no-op" 'grep -q "my edit" "$HOME/.config/app/conf"'
 
+# A journal is data in $HOME: undo must not let it steer sudo anywhere.
+mkdir -p "$TMP/forged"
+printf '## dpkg\nbash:amd64\t5.2\n## end\n' >"$TMP/forged/baseline.txt"
+{
+  json_obj id 1 state started type file-create path /etc/passwd sha256 x root 1; echo
+  json_obj id 2 state started type source-build paths "/usr/local/bin/niri /etc/shadow /usr/local/../../etc/passwd" root 1; echo
+  json_obj id 3 state started type dir-create path /etc generated 0 root 1; echo
+  json_obj id 4 state started type apt-install packages bash; echo
+  json_obj id 4 state "done" installed "bash:amd64"; echo
+} >"$TMP/forged/journal.jsonl"
+JR=(); JIDS=()
+run_sudo() { printf '%s\n' "$*" >>"$TMP/sudo.log"; }
+pkg_installed() { true; }
+journal_undo_run "$TMP/forged" >"$TMP/forged.out" 2>&1
+unset -f run_sudo pkg_installed
+check "forged journal: no sudo outside /usr/local" '! grep -qE "/etc|\.\." "$TMP/sudo.log" 2>/dev/null'
+check "forged journal: a /usr/local path is still undone" 'grep -qx "rm -f -- /usr/local/bin/niri" "$TMP/sudo.log" || [[ ! -e /usr/local/bin/niri ]]'
+check "forged journal: a package from the baseline is never purged" '! grep -q purge "$TMP/sudo.log" 2>/dev/null && grep -q "bash:amd64 was installed before Obuntu" "$TMP/forged.out"'
+
 exit $fail

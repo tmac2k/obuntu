@@ -87,9 +87,14 @@ render_templates() {
     warn "theme: $name has no colors.toml; only the files it ships are used"
     return 0
   fi
+  # The name goes into JSON strings and comments of Lua, Vim, KDL and TOML
+  # files, and a folder of yours can be called anything: no quotes,
+  # backslashes, control characters or other syntax get through.
+  local safe_name
+  safe_name=$(printf '%s' "$name" | LC_ALL=C tr -d '\000-\037\177"\\`$<>{}'"'")
   {
     resolve_palette "$dir/colors.toml"
-    printf 'theme\t%s\ntheme_name\t%s\n' "$name" "$(display_name "$name")"
+    printf 'theme\t%s\ntheme_name\t%s\n' "$safe_name" "$(display_name "$safe_name")"
   } >"$dir/palette.tsv"
   while IFS= read -r out; do
     [[ -n "$out" && ! -e "$dir/$out" ]] || continue
