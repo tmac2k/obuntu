@@ -1,0 +1,51 @@
+#!/usr/bin/env bash
+# obuntu: helper subcommands for the Obuntu niri session.
+set -uo pipefail
+
+self=$(readlink -f -- "${BASH_SOURCE[0]}")
+OBUNTU_SOURCE=$(dirname -- "$(dirname -- "$self")")
+# shellcheck source=../lib/common.sh
+. "$OBUNTU_SOURCE/lib/common.sh"
+
+usage() {
+  cat <<EOF
+Usage: obuntu <command>
+
+  wallpaper   (re)start swaybg with the current theme's wallpaper (niri only)
+  version     print the Obuntu version and the pinned niri and Quickshell tags
+  help        this text
+EOF
+}
+
+cmd_wallpaper() {
+  [[ ${XDG_CURRENT_DESKTOP:-} == *niri* ]] || { echo "obuntu wallpaper: only in the niri session" >&2; return 0; }
+  have swaybg || { echo "obuntu wallpaper: swaybg is not installed" >&2; return 1; }
+  local rundir=${XDG_RUNTIME_DIR:-/run/user/$(id -u)}/obuntu pid bg color
+  mkdir -p -- "$rundir"
+  if [[ -f $rundir/swaybg.pid ]]; then
+    pid=$(<"$rundir/swaybg.pid")
+    if [[ $pid =~ ^[0-9]+$ && $(ps -o comm= -p "$pid" 2>/dev/null) == swaybg ]]; then kill "$pid" 2>/dev/null; fi
+  fi
+  bg=$OBUNTU_CONFIG/current/background
+  echo $$ >"$rundir/swaybg.pid"
+  if [[ -e $bg ]]; then
+    exec swaybg -i "$bg" -m fill
+  fi
+  color=$(sed -n 's/^background *= *"\(#[0-9a-fA-F]\{6\}\)".*/\1/p' "$OBUNTU_CONFIG/current/colors.toml" 2>/dev/null | head -1)
+  exec swaybg -c "${color:-#1a1b26}"
+}
+
+cmd_version() {
+  # shellcheck source=../versions.env
+  . "$OBUNTU_SOURCE/versions.env"
+  printf 'obuntu %s\nniri %s (%s)\nquickshell %s (%s)\n' \
+    "$(cat "$OBUNTU_SOURCE/VERSION" 2>/dev/null || echo dev)" \
+    "$NIRI_TAG" "${NIRI_COMMIT:0:12}" "$QUICKSHELL_TAG" "${QUICKSHELL_COMMIT:0:12}"
+}
+
+case ${1:-help} in
+  wallpaper) cmd_wallpaper ;;
+  version | --version) cmd_version ;;
+  help | -h | --help) usage ;;
+  *) usage >&2; exit 2 ;;
+esac
