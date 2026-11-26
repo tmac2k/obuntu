@@ -10,7 +10,9 @@ if git grep -I -n -i -- "$name" -- . ; then echo "FAIL: source-project name in t
 if git ls-files | grep -i -- "$name"; then echo "FAIL: source-project name in file names"; fail=1; fi
 if git log --format=%B | grep -i -- "$name"; then echo "FAIL: source-project name in commit messages"; fail=1; fi
 # Untracked files about to be added count too.
-if git ls-files --others --exclude-standard -z | xargs -0 -r grep -I -l -i -- "$name"; then
+hits=$(git ls-files --others --exclude-standard -z | xargs -0 -r grep -I -l -i -- "$name")
+if [[ -n $hits ]]; then
+  printf '%s\n' "$hits"
   echo "FAIL: source-project name in untracked files"; fail=1
 fi
 ((fail)) || echo "ok   no source-project names"
