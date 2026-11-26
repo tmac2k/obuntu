@@ -1,0 +1,10 @@
+[Unit]
+Description=Obuntu: look for new themes once a day
+
+[Timer]
+OnCalendar=daily
+RandomizedDelaySec=2h
+Persistent=true
+
+[Install]
+WantedBy=timers.target

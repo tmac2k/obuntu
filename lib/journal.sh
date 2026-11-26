@@ -1,4 +1,4 @@
-# shellcheck shell=bash
+# shellcheck shell=bash disable=SC2034
 # Restore points and the action journal.
 #
 # Each install run gets ~/.local/state/obuntu/restore/<timestamp>/ with
@@ -84,7 +84,7 @@ journal_open_run() {
   chmod 700 -- "$OBUNTU_STATE" "$OBUNTU_RESTORE" "$JOURNAL_RUN"
   : >"$JOURNAL"
   baseline_write "$JOURNAL_RUN/baseline.txt" "$@"
-  _journal_append "$(json_obj id 0 state done type run-start ts "$ts" version "${OBUNTU_VERSION:-dev}")"
+  _journal_append "$(json_obj id 0 state "done" type run-start ts "$ts" version "${OBUNTU_VERSION:-dev}")"
 }
 
 # journal_start TYPE key value ...  Records the action before it runs.
@@ -97,7 +97,7 @@ journal_start() {
 
 # journal_done [key value ...]  Marks the last started action done.
 journal_done() {
-  _journal_append "$(json_obj id "$JOURNAL_ID" state done "$@")"
+  _journal_append "$(json_obj id "$JOURNAL_ID" state "done" "$@")"
 }
 
 # ---- Baseline ----
@@ -318,6 +318,18 @@ j_json_set() {
   journal_done
 }
 
+# j_systemd_user_enable UNIT: enable and start a user unit (a timer).
+# OBUNTU_NO_SYSTEMD=1 skips it (the tests: systemctl --user always talks to
+# the real user manager, whatever HOME is).
+j_systemd_user_enable() {
+  [[ ${OBUNTU_NO_SYSTEMD:-0} == 1 ]] && return 0
+  systemctl --user daemon-reload
+  systemctl --user is-enabled --quiet -- "$1" 2>/dev/null && return 0
+  journal_start systemd-user-enable unit "$1"
+  systemctl --user enable --now -- "$1"
+  journal_done
+}
+
 # j_json_array_add FILE ID ENTRY: add ENTRY to a JSON array (VS Code's
 # extensions.json), replacing any entry with .identifier.id == ID.
 j_json_array_add() {
@@ -459,7 +471,9 @@ _undo_one() {
     link-create)
       if [[ -L $path && $(readlink -- "$path") == "${JR[$id.target]}" ]]; then rm -f -- "$path"; fi ;;
     systemd-user-enable)
-      systemctl --user disable --now -- "${JR[$id.unit]}" 2>/dev/null || true ;;
+      [[ ${OBUNTU_NO_SYSTEMD:-0} == 1 ]] && return 0
+      systemctl --user disable --now -- "${JR[$id.unit]}" 2>/dev/null || true
+      systemctl --user daemon-reload 2>/dev/null || true ;;
     gsetting-set)
       gsettings set "${JR[$id.schema]}" "${JR[$id.key]}" "${JR[$id.old]}" || return 1 ;;
     source-build)
@@ -482,7 +496,7 @@ _undo_one() {
       else conf_del "$path" "${JR[$id.key]}"
       fi
       # A file Obuntu made that holds nothing else now.
-      if [[ ${JR[$id.created]} == 1 && -z $(grep -vE '^[[:space:]]*(#|$)' "$path") ]]; then rm -f -- "$path"; fi ;;
+      if [[ ${JR[$id.created]} == 1 ]] && ! grep -qvE '^[[:space:]]*(#|$)' "$path"; then rm -f -- "$path"; fi ;;
     json-set)
       _undo_json_set "$id" ;;
     json-array-add)
@@ -552,7 +566,7 @@ _undo_json_set() {
 
 _undo_apt() {
   local id=$1 run_dir=$_undo_run_dir set=() p sim extra=()
-  if [[ ${JR[$id.state]} == done ]]; then
+  if [[ ${JR[$id.state]} == "done" ]]; then
     read -r -a set <<<"${JR[$id.installed]}"
   else
     # Interrupted: everything installed now that was not there at the baseline.

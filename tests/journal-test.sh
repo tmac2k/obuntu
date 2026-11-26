@@ -1,4 +1,5 @@
 #!/usr/bin/env bash
+# shellcheck disable=SC2016,SC2034,SC2329  # check() evals its condition later
 # Round-trip tests for lib/journal.sh in a throwaway HOME: every $HOME action
 # is undone exactly, a crash mid-action is undone, and a file the user edited
 # is never silently lost. Needs no root and touches nothing outside $TMP.

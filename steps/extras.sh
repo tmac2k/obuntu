@@ -1,4 +1,4 @@
-# shellcheck shell=bash
+# shellcheck shell=bash disable=SC2034
 # Category "extras": the terminal apps the themes color, and the Nerd Font.
 # Each is installed only if missing, and uninstall removes only what Obuntu
 # installed. VS Code is not in Ubuntu's archive (it needs Microsoft's apt

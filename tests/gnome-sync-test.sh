@@ -1,4 +1,5 @@
 #!/usr/bin/env bash
+# shellcheck disable=SC2016,SC2034,SC2329  # check() evals its condition later
 # GNOME coexistence for the theme manager:
 # - with OBUNTU_GNOME_SYNC off (the default), theme-set leaves every
 #   org.gnome.desktop key and all of dconf byte-identical (read from the real

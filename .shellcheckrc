@@ -1,0 +1,3 @@
+# Follow `source` relative to each script, so the libraries are checked too.
+external-sources=true
+source-path=SCRIPTDIR

@@ -1,0 +1,39 @@
+#!/usr/bin/env bash
+# obuntu:summary=Download new and updated themes and wallpapers from upstream.
+#
+# Usage: theme-update [--quiet]
+#   Pulls the theme sources named in versions.env (a shallow git copy of
+#   each, in ~/.local/share/obuntu/theme-sources/), rebuilds the theme list
+#   from their colors and images only, and re-applies the current theme if it
+#   changed. A daily timer (obuntu-theme-update.timer) runs it too. Offline,
+#   it changes nothing.
+set -euo pipefail
+self=$(readlink -f -- "${BASH_SOURCE[0]}")
+# shellcheck source=../lib/common.sh
+source "$(dirname -- "$self")/../lib/common.sh"
+# shellcheck source=../lib/sources.sh
+source "$LIB/sources.sh"
+quiet=0
+case "${1:-}" in
+  -h | --help) sed -n "2,/^set -/p" "$self" | sed "\$d; s/^# \{0,1\}//"; exit 0 ;;
+  --quiet | -q) quiet=1 ;;
+  "") ;;
+  *) die "theme-update: unknown option $1" ;;
+esac
+lock_fd "$STATE/update.lock" 7
+before=$(theme_names)
+cur=$(current_name || true)
+cur_sum=''
+[[ -n $cur ]] && cur_sum=$(cat "$(builtin_theme_dir "$cur" 2>/dev/null || echo /nonexistent)/colors.toml" 2>/dev/null | sha256sum)
+count=$(update_sources) || { ((quiet)) || echo "Themes: nothing downloaded; the themes from before stay."; exit 0; }
+after=$(theme_names)
+new=$(comm -13 <(printf '%s\n' "$before") <(printf '%s\n' "$after") | tr '\n' ' ')
+if ((!quiet)); then
+  printf 'Themes: %s downloaded, %s in all.\n' "$count" "$(printf '%s\n' "$after" | grep -c .)"
+  [[ -z ${new// /} ]] || printf 'New: %s\n' "$new"
+fi
+# The current theme's colors changed upstream: show them (same wallpaper).
+if [[ -n $cur ]] && theme_exists "$cur" && [[ $(cat "$(builtin_theme_dir "$cur" 2>/dev/null || echo /nonexistent)/colors.toml" 2>/dev/null | sha256sum) != "$cur_sum" ]]; then
+  exec 7>&-
+  OBUNTU_KEEP_BACKGROUND=1 "$THEME_ROOT/bin/theme-set" "$cur" >/dev/null
+fi

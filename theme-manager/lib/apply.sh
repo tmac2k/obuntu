@@ -9,7 +9,7 @@ source "$LIB/reloaders.sh"
 # Files an untrusted theme may bring: color data and images only.
 untrusted_allowed() {
   case "$1" in
-    colors.toml | alacritty.toml | btop.theme) return 0 ;;
+    colors.toml | alacritty.toml | btop.theme | light.mode) return 0 ;;
     preview.*) is_image "$1" ;;
     *) return 1 ;;
   esac
@@ -56,6 +56,12 @@ stage_theme() {
   if dir="$(user_theme_dir "$name")"; then overlay_theme "$dir" "$USER_THEMES/$name"; fi
   if [[ ! -f "$NEXT_DIR/colors.toml" && -f "$NEXT_DIR/alacritty.toml" ]]; then import_alacritty "$NEXT_DIR"; fi
   rm -f -- "$NEXT_DIR/alacritty.toml"
+  # Omarchy marks a light theme with light.mode; colors.toml may not say.
+  if [[ -f "$NEXT_DIR/light.mode" && -f "$NEXT_DIR/colors.toml" ]] && ! grep -qE '^[[:space:]]*mode[[:space:]]*=' "$NEXT_DIR/colors.toml"; then
+    { printf 'mode = "light"\n'; cat "$NEXT_DIR/colors.toml"; } >"$NEXT_DIR/colors.toml.tmp"
+    mv -f "$NEXT_DIR/colors.toml.tmp" "$NEXT_DIR/colors.toml"
+  fi
+  rm -f -- "$NEXT_DIR/light.mode"
 }
 
 template_for() {

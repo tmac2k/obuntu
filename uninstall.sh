@@ -88,7 +88,7 @@ if [[ -z $RUN && $UNDO_FAILED == 0 ]]; then
     done <"$OBUNTU_STATE/gnome-sync.before"
   fi
   rm -rf -- "$OBUNTU_STATE"
-  rm -rf -- "$OBUNTU_CACHE/bin"           # the installer's gum
+  rm -rf -- "${OBUNTU_CACHE:?}/bin"           # the installer's gum
   if ((PURGE)); then rm -rf -- "$OBUNTU_CACHE"; fi
   rmdir -- "$OBUNTU_CACHE" 2>/dev/null || true
 elif [[ -n $RUN ]]; then

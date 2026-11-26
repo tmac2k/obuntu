@@ -49,6 +49,7 @@ The installer has three categories, all on by default:
 
 ```sh
 theme-list            # every theme
+theme-update          # download new and updated themes and wallpapers
 theme-set gruvbox     # switch everything, live
 theme-current
 theme-bg-next         # the theme's next wallpaper
@@ -77,9 +78,35 @@ too; programs of the niri session are only touched inside it. VS Code isn't in
 Ubuntu's archive, so Obuntu themes it if you have it but doesn't install it;
 re-run `./install.sh --only themes` after installing an app to wire it.
 
-The 15 built-in themes keep Omarchy's `colors.toml` format, so Omarchy themes
-copy across unchanged: put one in `~/.config/obuntu/themes/<name>/`. Your
-own templates go in `~/.config/obuntu/themed/<file>.tpl`, extra wallpapers in
+### Where the themes come from
+
+The themes and their wallpapers are downloaded, not shipped: `theme-update`
+pulls them from the sources in [`versions.env`](versions.env), at install and
+then once a day (`obuntu-theme-update.timer`, a systemd user timer). New
+themes added upstream show up without an Obuntu release.
+
+| Source | What it gives |
+| --- | --- |
+| `THEMES_PRIMARY` | the original themes (tmac2k, the default, and the rest), with all their wallpapers |
+| `THEMES_OMARCHY`, `THEMES_OMARCHY_BACKGROUNDS` | every built-in [Omarchy](https://github.com/basecamp/omarchy) theme, and its wallpapers |
+
+That's 37 themes today: about 450 MB to download, 750 MB on disk (in
+`~/.local/share/obuntu/`). When both sources have a theme of the same name,
+the primary one keeps the name and Omarchy's is `omarchy-<name>`.
+
+Each source is a shallow git copy that follows the repository's default
+branch. Only colors and images are taken from it (`colors.toml`,
+`btop.theme`, `light.mode`, a preview, the images in `backgrounds/`): Lua,
+scripts, configs and symlinks are never used, so an upstream change can
+recolor things but can't run anything on your machine. Git runs with hooks,
+submodules and symlinks off, over HTTPS only.
+
+Offline, or before the first download, a colors-only copy of the original
+themes that comes with Obuntu is used.
+
+Your own themes go in `~/.config/obuntu/themes/<name>/` (Omarchy's
+`colors.toml` format; they win over downloaded ones), your own templates in
+`~/.config/obuntu/themed/<file>.tpl`, extra wallpapers in
 `~/.config/obuntu/backgrounds/<theme>/`. A theme with no wallpapers shows its
 background color.
 
@@ -94,7 +121,8 @@ Root, only for niri itself:
 
 In your home folder: `~/.config/niri/config.kdl`,
 `~/.config/xdg-desktop-portal/niri-portals.conf`, `~/.config/obuntu/`,
-`~/.local/share/obuntu/`, the commands in `~/.local/bin/`, the Nerd Font in
+`~/.local/share/obuntu/` (with the downloaded themes), the daily update timer in
+`~/.config/systemd/user/`, the commands in `~/.local/bin/`, the Nerd Font in
 `~/.local/share/fonts/obuntu-jetbrainsmono-nerd/`, and the build cache in
 `~/.cache/obuntu/`. In the themed apps' own configs, only a marked block of
 lines, a link, or a single setting, which uninstall takes back out even if you
@@ -142,6 +170,6 @@ in `versions.env`.
 
 niri is GPL-3.0 and is built from its own source on your machine; Obuntu
 does not redistribute it. The VS Code theme template is ported from
-[Omarchy](https://github.com/basecamp/omarchy) (MIT). The bundled
-wallpapers are drawn by the scripts in `theme-manager/tools/` from each
-theme's palette; no third-party images are shipped.
+[Omarchy](https://github.com/basecamp/omarchy) (MIT). Obuntu ships no
+wallpapers: `theme-update` downloads them on your machine from their own
+repositories.

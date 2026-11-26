@@ -1,4 +1,4 @@
-# shellcheck shell=bash
+# shellcheck shell=bash disable=SC2034
 # Category "session": niri, built from the pinned tag, added as a second
 # session at the login screen. Needs lib/common.sh, lib/journal.sh and
 # versions.env.
@@ -12,7 +12,7 @@ SESSION_BUILD_DEPS=(
 # Runtime: wallpaper, notifications, lock and idle, portals, the terminal.
 SESSION_RUNTIME=(
   swaybg mako-notifier swaylock swayidle
-  xdg-desktop-portal-gnome xdg-desktop-portal-gtk
+  xdg-desktop-portal-gnome xdg-desktop-portal-gtk webp-pixbuf-loader
   ghostty
 )
 

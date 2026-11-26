@@ -1,4 +1,4 @@
-# shellcheck shell=bash
+# shellcheck shell=bash disable=SC2034
 # VS Code in the theme's colors. Every theme renders themed/vscode-theme.json
 # (ported from Omarchy's, MIT), which is installed as a local extension,
 # "Obuntu", in ~/.vscode/extensions/obuntu.obuntu-theme. Nothing comes from

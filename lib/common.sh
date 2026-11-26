@@ -1,4 +1,4 @@
-# shellcheck shell=bash
+# shellcheck shell=bash disable=SC2034
 # Shared paths, logging and prompts for the installer, uninstaller and the
 # obuntu command. Sourced, never run.
 

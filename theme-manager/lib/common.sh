@@ -1,4 +1,4 @@
-# shellcheck shell=bash
+# shellcheck shell=bash disable=SC2034
 # Shared by every theme-* command: where things live, theme names, the lock
 # and small helpers. Sourced, never run. Bash 5 and the tools Ubuntu ships.
 
@@ -8,6 +8,9 @@ THEME_ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 LIB="$THEME_ROOT/lib"
 BUILTIN_THEMES="$THEME_ROOT/themes"
 BUILTIN_TEMPLATES="$THEME_ROOT/themed"
+# Themes pulled from upstream by theme-update (see sources.sh); they win over
+# the bundled ones, which are a colors-only fallback for offline installs.
+FETCHED_THEMES="${OBUNTU_DATA_DIR:-${XDG_DATA_HOME:-$HOME/.local/share}/obuntu}/themes"
 
 OBUNTU_CONFIG="${OBUNTU_CONFIG_DIR:-${XDG_CONFIG_HOME:-$HOME/.config}/obuntu}"
 USER_THEMES="$OBUNTU_CONFIG/themes"
@@ -47,8 +50,12 @@ setting() { # <key> [default]
 }
 
 enabled_apps() {
-  if [[ -n ${OBUNTU_THEME_APPS+set} ]]; then printf '%s' "$OBUNTU_THEME_APPS"; return; fi
-  setting OBUNTU_THEME_APPS "$ALL_APPS"
+  local apps
+  if [[ -n ${OBUNTU_THEME_APPS+set} ]]; then apps=$OBUNTU_THEME_APPS
+  else apps=$(setting OBUNTU_THEME_APPS "$ALL_APPS")
+  fi
+  [[ $apps == none ]] && apps=''
+  printf '%s' "$apps"
 }
 app_enabled() { [[ " $(enabled_apps) " == *" $1 "* ]]; }
 
@@ -79,26 +86,32 @@ normalize_name() {
   printf '%s' "$name"
 }
 
-builtin_theme_dir() { [[ -d "$BUILTIN_THEMES/$1" ]] && printf '%s' "$BUILTIN_THEMES/$1"; }
+builtin_theme_dir() {
+  if [[ -d "$FETCHED_THEMES/$1" ]]; then printf '%s' "$FETCHED_THEMES/$1"
+  elif [[ -d "$BUILTIN_THEMES/$1" ]]; then printf '%s' "$BUILTIN_THEMES/$1"
+  else return 1
+  fi
+}
 user_theme_dir() { [[ -d "$USER_THEMES/$1" ]] && printf '%s' "$USER_THEMES/$1"; }
 theme_exists() {
   case "$1" in "" | .* | */*) return 1 ;; esac
-  [[ -d "$BUILTIN_THEMES/$1" || -d "$USER_THEMES/$1" ]]
+  [[ -d "$FETCHED_THEMES/$1" || -d "$BUILTIN_THEMES/$1" || -d "$USER_THEMES/$1" ]]
 }
 
 # Only bundled themes and folders listed in ~/.config/obuntu/trusted-themes
 # may bring executable configuration (Lua, terminal configs).
 theme_untrusted() {
   case "$1" in */../* | */..) return 0 ;; esac
-  case "$1" in "$BUILTIN_THEMES"/*) return 1 ;; esac
+  # Bundled themes, and fetched ones (theme-update keeps only data in them).
+  case "$1" in "$BUILTIN_THEMES"/* | "$FETCHED_THEMES"/*) return 1 ;; esac
   [[ -f "$OBUNTU_CONFIG/trusted-themes" ]] && grep -Fxq -- "$1" "$OBUNTU_CONFIG/trusted-themes" && return 1
   return 0
 }
 
 theme_names() {
   local dir
-  for dir in "$BUILTIN_THEMES"/*/ "$USER_THEMES"/*/; do
-    [[ -d "$dir" && -f "$dir/colors.toml" || -f "$dir/alacritty.toml" ]] || continue
+  for dir in "$FETCHED_THEMES"/*/ "$BUILTIN_THEMES"/*/ "$USER_THEMES"/*/; do
+    [[ -f "$dir/colors.toml" || -f "$dir/alacritty.toml" ]] || continue
     dir="${dir%/}"
     printf '%s\n' "${dir##*/}"
   done | LC_ALL=C sort -u
@@ -136,7 +149,7 @@ theme_backgrounds() {
       base="${file##*/}"
       [[ -f "$USER_THEMES/$name/backgrounds/$base" ]] && continue
       printf '%s\n' "$file"
-    done < <(images_in "$BUILTIN_THEMES/$name/backgrounds")
+    done < <(images_in "$(builtin_theme_dir "$name" || echo /nonexistent)/backgrounds")
   } | while IFS= read -r file; do printf '%s\t%s\n' "${file##*/}" "$file"; done \
     | LC_ALL=C sort -t $'\t' -k1,1 -k2,2 | cut -f2
 }

@@ -1,4 +1,5 @@
-# shellcheck shell=bash
+# shellcheck shell=bash disable=SC2034,SC2016,SC2153
+# (SC2016: the lines below go into config files as written. SC2153: OBUNTU_LOG is set by install.sh.)
 # Category "themes": the theme manager (theme-set and friends), then every
 # themed app wired to read the current theme. Ghostty is always made sure of
 # (installed if missing); the other apps are wired when they are installed
@@ -8,11 +9,13 @@
 # Each wiring is one small, journaled change that uninstall takes back out:
 # a marked block of lines, a link, or a single setting.
 
-THEMES_PACKAGES=(ghostty jq)
-THEME_COMMANDS=(theme-set theme-refresh theme-list theme-current theme-bg-next theme-bg-set theme-pick theme-color)
+THEMES_PACKAGES=(ghostty jq git)
+THEME_COMMANDS=(theme-set theme-update theme-refresh theme-list theme-current theme-bg-next theme-bg-set theme-pick theme-color)
 XDG_CFG=${XDG_CONFIG_HOME:-$HOME/.config}
 OBUNTU_CFG=$XDG_CFG/obuntu
 OBUNTU_CURRENT=$OBUNTU_CFG/current
+SYSTEMD_USER=$XDG_CFG/systemd/user
+THEME_TIMER=obuntu-theme-update.timer
 
 GHOSTTY_LINE='config-file = ?"~/.config/obuntu/current/ghostty.conf"'
 NVIM_LUA_LINES='vim.o.termguicolors = true
@@ -58,6 +61,8 @@ has_vim() { command -v vim.basic >/dev/null || command -v vim.gtk3 >/dev/null ||
 themes_todo() {
   local f
   [[ -L $OBUNTU_BIN/theme-set ]] || echo "commands|link theme-* into $OBUNTU_BIN"
+  [[ -d $OBUNTU_DATA/themes ]] || echo "download|$OBUNTU_DATA/themes/: every theme and wallpaper from the theme sources (about 450 MB, git)"
+  [[ -f $SYSTEMD_USER/$THEME_TIMER ]] || echo "timer|$SYSTEMD_USER/$THEME_TIMER: look for new themes once a day"
   [[ -s $OBUNTU_CFG/current-theme ]] || echo "theme|apply the first theme to $OBUNTU_CURRENT/"
   f=$(ghostty_config_file); has_block "$f" || echo "ghostty|$f: add config-file for the theme's colors"
   if command -v nvim >/dev/null; then
@@ -115,6 +120,24 @@ themes_step_commands() {
   for c in "${THEME_COMMANDS[@]}"; do
     j_link "$OBUNTU_SOURCE/theme-manager/bin/$c" "$OBUNTU_BIN/$c"
   done
+}
+
+themes_step_download() {
+  j_mkdir "$OBUNTU_DATA/theme-sources" generated
+  j_mkdir "$OBUNTU_DATA/themes" generated
+  # The tests set OBUNTU_NO_THEME_DOWNLOAD=1 so they never fetch 450 MB.
+  [[ ${OBUNTU_NO_THEME_DOWNLOAD:-0} == 1 ]] && return 0
+  info "Downloading themes and wallpapers (a few minutes the first time)"
+  OBUNTU_THEME_APPS=none "$OBUNTU_SOURCE/theme-manager/bin/theme-update" 2>&1 | tee -a "$OBUNTU_LOG" | sed 's/^/  /' || true
+  # Offline is fine: the bundled themes are used until the next update.
+  [[ -n $(ls -A "$OBUNTU_DATA/themes" 2>/dev/null) ]] || warn "no themes downloaded (offline?); the bundled ones are used, and the daily update tries again"
+}
+
+themes_step_timer() {
+  j_write "$OBUNTU_SOURCE/session/systemd/obuntu-theme-update.service" "$SYSTEMD_USER/obuntu-theme-update.service"
+  j_write "$OBUNTU_SOURCE/session/systemd/$THEME_TIMER" "$SYSTEMD_USER/$THEME_TIMER"
+  j_mkdir "$SYSTEMD_USER/timers.target.wants"
+  j_systemd_user_enable "$THEME_TIMER"
 }
 
 themes_step_apply() {
@@ -227,6 +250,8 @@ $STARSHIP_LINES"
 THEMES_STEPS=(
   "themes_step_packages|Make sure Ghostty is installed"
   "themes_step_commands|Install the theme commands"
+  "themes_step_download|Download themes and wallpapers"
+  "themes_step_timer|Look for new themes daily"
   "themes_step_apply|Apply the first theme"
   "themes_step_ghostty|Theme Ghostty"
   "themes_step_editors|Theme Neovim and Vim"

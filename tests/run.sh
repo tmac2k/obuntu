@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Runs every test. None needs root or touches the real home folder.
 set -uo pipefail
-cd "$(dirname "$0")/.."
+cd "$(dirname "$0")/.." || exit 1
 fail=0
 scripts=(install.sh uninstall.sh bin/* lib/*.sh steps/*.sh tests/*.sh theme-manager/bin/* theme-manager/lib/*.sh)
 for f in "${scripts[@]}"; do

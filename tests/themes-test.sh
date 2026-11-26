@@ -1,4 +1,5 @@
 #!/usr/bin/env bash
+# shellcheck disable=SC2016,SC2034,SC2329  # check() evals its condition later
 # The themes category end to end, in a throwaway HOME: the installer wires
 # every app (stand-ins for the ones that are not installed), theme-set
 # switches, and uninstall.sh puts every file back exactly, keeping the edits
@@ -10,7 +11,7 @@ TMP=$(mktemp -d)
 trap 'rm -rf "$TMP"' EXIT
 H=$TMP/home
 unset XDG_CONFIG_HOME XDG_DATA_HOME XDG_STATE_HOME XDG_CACHE_HOME
-export HOME=$H OBUNTU_THEME_APPS="vim vscode"
+export HOME=$H OBUNTU_THEME_APPS="vim vscode" OBUNTU_NO_SYSTEMD=1 OBUNTU_NO_THEME_DOWNLOAD=1
 
 fail=0
 check() { if eval "$2"; then echo "ok   $1"; else echo "FAIL $1"; fail=1; fi; }

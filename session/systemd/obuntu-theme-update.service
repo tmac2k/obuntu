@@ -1,0 +1,9 @@
+[Unit]
+Description=Obuntu: download new and updated themes
+Documentation=file://%h/.local/share/obuntu/source/README.md
+
+[Service]
+Type=oneshot
+ExecStart=%h/.local/bin/theme-update --quiet
+Nice=10
+IOSchedulingClass=idle

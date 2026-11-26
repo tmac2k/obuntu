@@ -129,6 +129,14 @@ END {
     fill("light_foreground", mix(fg, toward, 0.15))
     fill("bright_foreground", mix(fg, toward, 0.3))
 
+    # A theme that gives only the ANSI slots (color1..color14) names its
+    # colors through them.
+    split("red green yellow blue magenta cyan", base, " ")
+    for (i = 1; i <= 6; i++) {
+        if (!has(base[i]) && (("color" i) in raw)) set(base[i], raw["color" i])
+        if (!has("bright_" base[i]) && (("color" (i + 8)) in raw)) set("bright_" base[i], raw["color" (i + 8)])
+    }
+
     # Base colors from One Dark when a theme has none; brights lean toward the foreground side.
     fill("red", "#e06c75"); fill("green", "#98c379"); fill("yellow", "#e5c07b")
     fill("blue", "#61afef"); fill("magenta", "#c678dd"); fill("cyan", "#56b6c2")

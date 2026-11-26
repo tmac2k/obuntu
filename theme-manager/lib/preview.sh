@@ -15,8 +15,8 @@ bg=$(get background) fg=$(get foreground)
 printf '\e[1m%s\e[0m  (%s)\n\n' "$(display_name "$name")" "$(get mode)"
 for k in background foreground accent selection muted; do printf '%s %-12s %s\n' "$(sw "$(get $k)")" "$k" "$(get $k)"; done
 echo
-for i in $(seq 0 7); do sw "$(get color$i)"; done; echo
-for i in $(seq 8 15); do sw "$(get color$i)"; done; echo
+for i in $(seq 0 7); do sw "$(get "color$i")"; done; echo
+for i in $(seq 8 15); do sw "$(get "color$i")"; done; echo
 printf '\n\e[38;2;%d;%d;%dm\e[48;2;%d;%d;%dm  The quick brown fox  \e[0m\n' \
   $((16#${fg:1:2})) $((16#${fg:3:2})) $((16#${fg:5:2})) $((16#${bg:1:2})) $((16#${bg:3:2})) $((16#${bg:5:2}))
 n=$(theme_backgrounds "$name" | wc -l)
