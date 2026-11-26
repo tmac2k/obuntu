@@ -1,0 +1,59 @@
+# ~/.config/obuntu/menu/commands/development.toml
+# An example: edit it, add files next to it. Every *.toml here is reread when
+# the launcher opens (at most every 20 seconds). The format is in ~/.local/share/obuntu/quickshell/README.md.
+
+[[category]]
+id = "development"
+title = "Development"
+glyph = ""
+
+[[category]]
+id = "development/projects"
+title = "Projects"
+glyph = ""
+
+[[command]]
+id = "project-obuntu"
+title = "Obuntu"
+subtitle = "Open in Ghostty"
+category = "development/projects"
+keywords = ["dotfiles", "desktop"]
+glyph = ""
+shell = 'exec ghostty --working-directory="$HOME/.local/share/obuntu/source"'
+
+  [[command.action]]
+  title = "Open in VS Code"
+  glyph = ""
+  exec = "code"
+  args = ["~/.local/share/obuntu/source"]
+
+  [[command.action]]
+  title = "Show in Files"
+  glyph = ""
+  open = "~/.local/share/obuntu/source"
+
+[[command]]
+id = "edit-obuntu-config"
+title = "Edit Obuntu Config"
+category = "development"
+keywords = ["dotfiles", "settings"]
+glyph = ""
+open = "~/.config/obuntu"
+
+[[command]]
+id = "apt-upgrade"
+title = "Upgrade Packages"
+subtitle = "apt in a terminal; asks for your password"
+category = "development"
+keywords = ["update", "packages", "apt"]
+glyph = ""
+exec = "ghostty"
+args = ["-e", "bash", "-c", "sudo apt update && sudo apt upgrade; read -rp 'Done. Enter closes this window.'"]
+confirm = true
+
+[[command]]
+id = "copy-public-ip"
+title = "Copy Public IP"
+keywords = ["network", "address"]
+glyph = ""
+shell = "curl -fsS https://api.ipify.org | wl-copy"

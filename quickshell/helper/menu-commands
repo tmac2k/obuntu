@@ -1,0 +1,220 @@
+#!/usr/bin/python3 -I
+"""Read the launcher's command files and print them as one JSON object.
+
+    menu-commands [DIR ...]     default: ~/.config/obuntu/menu/commands
+    menu-commands --check [DIR ...]
+                                print the problems only; exit 1 if there are any
+
+Each *.toml file holds [[command]], [[category]] and [[command.action]]
+tables (the format is in quickshell/README.md). Every command becomes an
+argv list here, so the launcher never parses a command line itself and never
+runs a shell unless a command asks for one with `shell` or `command`.
+
+Output: {"commands": [...], "categories": [...], "errors": ["file: message"]}
+"""
+
+import json
+import os
+import re
+import shutil
+import sys
+import tomllib
+
+HOME = os.path.expanduser("~")
+CONFIG = os.environ.get("XDG_CONFIG_HOME") or os.path.join(HOME, ".config")
+DEFAULT_DIR = os.path.join(CONFIG, "obuntu", "menu", "commands")
+# A bare program name is looked for in PATH and in these, since the niri
+# session's PATH may not have them.
+EXTRA_PATH = [os.path.join(HOME, ".local", "bin"), os.path.join(HOME, ".cargo", "bin"), "/usr/local/bin"]
+ACTION_KEYS = ("exec", "shell", "command", "url", "open")
+BUILTIN_CATEGORIES = {"apps", "themes", "system"}
+
+
+def expand(value):
+    """A leading ~/ means the home folder; nothing else expands."""
+    if value == "~":
+        return HOME
+    if value.startswith("~/"):
+        return os.path.join(HOME, value[2:])
+    return value
+
+
+def slug(text):
+    return re.sub(r"[^a-z0-9]+", "-", text.lower()).strip("-") or "item"
+
+
+def find_program(name):
+    if "/" in name:
+        return expand(name)
+    path = os.pathsep.join([os.environ.get("PATH", "")] + EXTRA_PATH)
+    return shutil.which(name, path=path) or name
+
+
+def strings(value, key):
+    if value is None:
+        return []
+    if isinstance(value, str):
+        return [value]
+    if isinstance(value, list) and all(isinstance(v, str) for v in value):
+        return value
+    raise ValueError(f"{key} must be a string or a list of strings")
+
+
+def argv_of(table):
+    """The one action key of a command or action table, as an argv list."""
+    present = [k for k in ACTION_KEYS if k in table]
+    if len(present) != 1:
+        raise ValueError("needs exactly one of " + ", ".join(ACTION_KEYS)
+                         + (f" (has {', '.join(present)})" if present else ""))
+    key = present[0]
+    value = table[key]
+    if not isinstance(value, str) or not value.strip():
+        raise ValueError(f"{key} must be a non-empty string")
+    if key == "exec":
+        return [find_program(expand(value))] + [expand(a) for a in strings(table.get("args"), "args")]
+    if key in ("shell", "command"):
+        shell = table.get("shell_path", "/bin/bash")
+        if not isinstance(shell, str):
+            raise ValueError("shell_path must be a string")
+        return [expand(shell), "-c", value]
+    if key == "url":
+        if not re.match(r"^[a-zA-Z][a-zA-Z0-9+.-]*:", value):
+            raise ValueError("url needs a scheme, like https:")
+        return ["xdg-open", value]
+    return ["xdg-open", expand(value)]  # open
+
+
+def boolean(table, key):
+    value = table.get(key, False)
+    if not isinstance(value, bool):
+        raise ValueError(f"{key} must be true or false")
+    return value
+
+
+def text(table, key, default=""):
+    value = table.get(key, default)
+    if not isinstance(value, str):
+        raise ValueError(f"{key} must be a string")
+    return value
+
+
+def number(table, key, default=0):
+    value = table.get(key, default)
+    if isinstance(value, bool) or not isinstance(value, (int, float)):
+        raise ValueError(f"{key} must be a number")
+    return value
+
+
+def read_file(path, out):
+    name = os.path.basename(path)
+    try:
+        with open(path, "rb") as f:
+            data = tomllib.load(f)
+    except (OSError, tomllib.TOMLDecodeError) as e:
+        out["errors"].append(f"{name}: {e}")
+        return
+
+    for i, cat in enumerate(data.get("category", []) if isinstance(data.get("category"), list) else []):
+        try:
+            cid = text(cat, "id").strip("/")
+            if not cid:
+                raise ValueError("id is required")
+            parent = text(cat, "parent", cid.rpartition("/")[0])
+            out["categories"].append({
+                "id": cid,
+                "title": text(cat, "title", cid.rpartition("/")[2].replace("-", " ").title()),
+                "subtitle": text(cat, "subtitle"),
+                "parent": parent,
+                "glyph": text(cat, "glyph"),
+                "keywords": " ".join(strings(cat.get("keywords"), "keywords")),
+                "order": number(cat, "order"),
+            })
+        except ValueError as e:
+            out["errors"].append(f"{name}: category {i + 1}: {e}")
+
+    commands = data.get("command", [])
+    if not isinstance(commands, list):
+        out["errors"].append(f"{name}: command must be [[command]] tables")
+        return
+    for i, cmd in enumerate(commands):
+        label = cmd.get("id") or cmd.get("title") or f"#{i + 1}"
+        try:
+            title = text(cmd, "title")
+            if not title:
+                raise ValueError("title is required")
+            actions = []
+            for j, act in enumerate(cmd.get("action", [])):
+                try:
+                    actions.append({
+                        "title": text(act, "title") or f"Action {j + 1}",
+                        "glyph": text(act, "glyph"),
+                        "argv": argv_of(act),
+                        "confirm": boolean(act, "confirm"),
+                    })
+                except ValueError as e:
+                    raise ValueError(f"action {j + 1}: {e}") from None
+            out["commands"].append({
+                "id": slug(text(cmd, "id") or title),
+                "title": title,
+                "subtitle": text(cmd, "subtitle") or text(cmd, "description"),
+                "category": text(cmd, "category").strip("/"),
+                "also_in": [c.strip("/") for c in strings(cmd.get("also_in"), "also_in")],
+                "keywords": " ".join(strings(cmd.get("keywords"), "keywords") + strings(cmd.get("aliases"), "aliases")),
+                "glyph": text(cmd, "glyph"),
+                "hint": text(cmd, "hint"),
+                "argv": argv_of(cmd),
+                "confirm": boolean(cmd, "confirm"),
+                "keep_open": boolean(cmd, "keep_open"),
+                "order": number(cmd, "order"),
+                "actions": actions,
+                "file": name,
+            })
+        except ValueError as e:
+            out["errors"].append(f"{name}: command {label}: {e}")
+
+
+def main(args):
+    check = bool(args) and args[0] == "--check"
+    dirs = (args[1:] if check else args) or [DEFAULT_DIR]
+    out = {"commands": [], "categories": [], "errors": []}
+    for d in dirs:
+        try:
+            files = sorted(f for f in os.listdir(d) if f.endswith(".toml"))
+        except FileNotFoundError:
+            continue
+        except OSError as e:
+            out["errors"].append(f"{d}: {e.strerror}")
+            continue
+        for f in files:
+            read_file(os.path.join(d, f), out)
+
+    # Ids are unique: a later file's command replaces an earlier one's.
+    seen = {}
+    for cmd in out["commands"]:
+        if cmd["id"] in seen:
+            out["errors"].append(f"{cmd['file']}: command {cmd['id']}: replaces the one in {seen[cmd['id']]['file']}")
+        seen[cmd["id"]] = cmd
+    out["commands"] = list(seen.values())
+    # Categories named only by a path ("work/deploy") get their missing levels.
+    known = {c["id"] for c in out["categories"]} | BUILTIN_CATEGORIES
+    for cid in [c for cmd in out["commands"] for c in [cmd["category"], *cmd["also_in"]] if c]:
+        parts = cid.split("/")
+        for n in range(1, len(parts) + 1):
+            sub = "/".join(parts[:n])
+            if sub not in known:
+                known.add(sub)
+                out["categories"].append({"id": sub, "title": parts[n - 1].replace("-", " ").title(),
+                                          "subtitle": "", "parent": "/".join(parts[:n - 1]),
+                                          "glyph": "", "keywords": "", "order": 0})
+    if check:
+        for e in out["errors"]:
+            print(e)
+        print(f"{len(out['commands'])} commands, {len(out['categories'])} categories, {len(out['errors'])} problems",
+              file=sys.stderr)
+        return 1 if out["errors"] else 0
+    json.dump(out, sys.stdout, ensure_ascii=False)
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main(sys.argv[1:]))

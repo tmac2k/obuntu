@@ -1,0 +1,18 @@
+#!/usr/bin/env bash
+# menu-run TITLE ARGV...: run one launcher item in the home folder, away from
+# the launcher (its own session, so it outlives a Quickshell restart), with
+# stdout discarded. A non-zero exit shows a notification with the exit
+# status and the last line the command wrote to stderr.
+title=$1; shift
+cd -- "$HOME" || exit 1
+err=$(mktemp "${XDG_RUNTIME_DIR:-/tmp}/obuntu-run.XXXXXX") || err=/dev/null
+(
+  "$@" >/dev/null 2>"$err" </dev/null
+  status=$?
+  if ((status != 0)) && command -v notify-send >/dev/null; then
+    last=$(grep -v '^[[:space:]]*$' "$err" 2>/dev/null | tail -n 1 | cut -c1-200)
+    notify-send -a Obuntu -u normal "$title failed" "exit $status${last:+: $last}"
+  fi
+  [[ $err == /dev/null ]] || rm -f -- "$err"
+) &
+disown

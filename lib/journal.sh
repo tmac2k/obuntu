@@ -479,7 +479,11 @@ _undo_one() {
     source-build)
       local p
       for p in ${JR[$id.paths]}; do
-        [[ -e $p ]] && { run_sudo rm -f -- "$p" || return 1; }
+        [[ -e $p || -L $p ]] || continue
+        # root 0: a build installed in $HOME (Quickshell); niri's are root's.
+        if [[ ${JR[$id.root]:-1} == 0 ]]; then rm -f -- "$p" || return 1
+        else run_sudo rm -f -- "$p" || return 1
+        fi
       done
       if [[ $purge == 1 && -n ${JR[$id.cache]:-} ]]; then rm -rf -- "${JR[$id.cache]}"; fi ;;
     apt-install)

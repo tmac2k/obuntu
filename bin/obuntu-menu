@@ -1,0 +1,69 @@
+#!/usr/bin/env bash
+# obuntu-menu: open and close Obuntu's launcher. A thin wrapper around
+# Quickshell's IPC: the launcher stays resident in the niri session's
+# Quickshell, so this only shows or hides its window.
+#
+#   obuntu-menu [toggle]   open it, or close it if it is open (Alt+Space)
+#   obuntu-menu show | hide
+#   obuntu-menu themes     open it on the theme list (Super+Shift+T)
+#   obuntu-menu open CAT   open it on a category: apps, system, or one from
+#                          a command file
+#   obuntu-menu run KEY    run one item as if picked: theme:rose-pine,
+#                          sys:lock, cmd:<id>, app:<desktop id>
+#   obuntu-menu bench [N]  open and close it N times (default 10) and print
+#                          how long each open took, hotkey to first frame
+set -uo pipefail
+
+shell_dir=${OBUNTU_SHELL_DIR:-${XDG_DATA_HOME:-$HOME/.local/share}/obuntu/quickshell}
+qs=$HOME/.local/bin/qs
+[[ -x $qs ]] || qs=$(command -v qs 2>/dev/null) || { echo "obuntu-menu: Quickshell is not installed (./install.sh --only shell)" >&2; exit 1; }
+
+ipc() { exec "$qs" ipc -p "$shell_dir" call launcher "$@"; }
+
+bench() {
+  # In Python for its monotonic clock: the wall clock can jump, and timing
+  # from Bash would count the timer's own start-up. Each open is the whole
+  # IPC round trip (starting the qs client included) plus the launcher's own
+  # time from the call arriving to its first frame; that overstates the
+  # hotkey-to-frame time by the reply's trip back.
+  python3 -I - "$qs" "$shell_dir" "${1:-10}" <<'EOF'
+import statistics, subprocess, sys, time
+qs, shell_dir, n = sys.argv[1], sys.argv[2], int(sys.argv[3])
+def call(*args):
+    return subprocess.run([qs, "ipc", "-p", shell_dir, "call", "launcher", *args],
+                          capture_output=True, text=True)
+total = []
+for i in range(n):
+    t0 = time.monotonic()
+    if call("benchShow").returncode != 0:
+        sys.exit("obuntu-menu: is the niri session's Quickshell running?")
+    ipc = (time.monotonic() - t0) * 1000
+    time.sleep(0.3)
+    frame = call("benchFrameMs").stdout.strip()
+    call("hide")
+    if frame.lstrip("-").isdigit() and int(frame) >= 0:
+        ms = ipc + int(frame)
+        total.append(ms)
+        print(f"open {i + 1:2}: {ms:3.0f} ms  (IPC {ipc:.0f} ms, first frame {frame} ms)")
+    else:
+        print(f"open {i + 1:2}: no frame within 300 ms")
+    time.sleep(0.2)
+if not total:
+    sys.exit(1)
+print(f"median {statistics.median(total):.0f} ms, worst {max(total):.0f} ms, "
+      f"mean {statistics.mean(total):.0f} ms ({len(total)} opens)")
+EOF
+}
+
+case ${1:-toggle} in
+  toggle | hide) ipc "${1:-toggle}" ;;
+  show) ipc open "" ;;
+  themes) ipc open themes ;;
+  open) ipc open "${2:?usage: obuntu-menu open CATEGORY}" ;;
+  run)
+    out=$("$qs" ipc -p "$shell_dir" call launcher run "${2:?usage: obuntu-menu run KEY}") || exit 1
+    [[ $out == true ]] || { echo "obuntu-menu: no item $2" >&2; exit 1; } ;;
+  bench) bench "${2:-10}" ;;
+  -h | --help | help) sed -n '2,/^set -/p' "$0" | sed '$d; s/^# \{0,1\}//' ;;
+  *) echo "usage: obuntu-menu [toggle|show|hide|themes|open CAT|run KEY|bench [N]]" >&2; exit 2 ;;
+esac

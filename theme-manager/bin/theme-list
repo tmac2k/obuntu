@@ -1,8 +1,12 @@
 #!/usr/bin/env bash
 # obuntu:summary=List every theme, built-in and yours, by display name.
 #
-# Usage: theme-list [--names]
-#   --names   folder names (rose-pine) instead of display names
+# Usage: theme-list [--names | --swatches]
+#   --names     folder names (rose-pine) instead of display names
+#   --swatches  one tab-separated line per theme, for the launcher: name,
+#               display name, mode, then the background, foreground, accent,
+#               red, green, yellow and blue colors (empty if unknown), and a
+#               * on the current theme
 set -euo pipefail
 self=$(readlink -f -- "${BASH_SOURCE[0]}")
 # shellcheck source=../lib/common.sh
@@ -11,5 +15,22 @@ case "${1:-}" in -h | --help) sed -n "2,/^set -/p" "$self" | sed "\$d; s/^# \\{0
 case "${1:-}" in
   "") theme_names | while IFS= read -r name; do display_name "$name"; printf '\n'; done ;;
   --names) theme_names ;;
+  --swatches)
+    current="$(current_name || true)"
+    theme_names | while IFS= read -r name; do
+      dir="$(user_theme_dir "$name" || builtin_theme_dir "$name" || true)"
+      pal=''
+      [[ -f "$dir/colors.toml" ]] && pal="$(resolve_palette "$dir/colors.toml" 2>/dev/null || true)"
+      get() { awk -F'\t' -v k="$1" '$1 == k { print $2; exit }' <<<"$pal"; }
+      mode="$(get mode)"
+      [[ -f "$dir/light.mode" ]] && mode=light
+      printf '%s\t%s\t%s' "$name" "$(display_name "$name")" "${mode:-dark}"
+      for key in background foreground accent red green yellow blue; do
+        value="$(get "$key")"
+        [[ "$value" =~ ^#[0-9a-fA-F]{6}$ ]] || value=''
+        printf '\t%s' "$value"
+      done
+      printf '\t%s\n' "$([[ "$name" == "$current" ]] && echo '*')"
+    done ;;
   *) die "theme-list: unknown option $1" ;;
 esac

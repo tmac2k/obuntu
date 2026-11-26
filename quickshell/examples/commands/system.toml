@@ -1,0 +1,52 @@
+# ~/.config/obuntu/menu/commands/system.toml
+# Commands for the niri session. The launcher's own items (lock, log out,
+# reload the niri config) are built in and don't need a file.
+
+[[command]]
+id = "theme-next-background"
+title = "Next Wallpaper"
+subtitle = "The current theme's next background"
+category = "themes"
+keywords = ["background", "wallpaper", "theme"]
+glyph = ""
+exec = "theme-bg-next"
+keep_open = true
+
+[[command]]
+id = "theme-update"
+title = "Update Themes"
+subtitle = "Download new and updated themes"
+category = "themes"
+keywords = ["download", "theme"]
+glyph = ""
+exec = "theme-update"
+
+[[command]]
+id = "niri-keys"
+title = "Keyboard Shortcuts"
+subtitle = "Super+Shift+/"
+category = "system"
+keywords = ["keys", "hotkeys", "bindings", "help"]
+glyph = ""
+exec = "niri"
+args = ["msg", "action", "show-hotkey-overlay"]
+
+[[command]]
+id = "niri-overview"
+title = "Overview"
+subtitle = "Every workspace and window"
+category = "system"
+keywords = ["windows", "workspaces", "expose"]
+glyph = ""
+exec = "niri"
+args = ["msg", "action", "toggle-overview"]
+
+[[command]]
+id = "screenshot"
+title = "Screenshot"
+subtitle = "Pick an area; saved to Pictures/Screenshots"
+category = "system"
+keywords = ["capture", "print"]
+glyph = ""
+exec = "niri"
+args = ["msg", "action", "screenshot"]

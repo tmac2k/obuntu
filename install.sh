@@ -20,14 +20,16 @@ OBUNTU_VERSION=$(cat "$OBUNTU_REPO/VERSION" 2>/dev/null || echo dev)
 . "$OBUNTU_REPO/theme-manager/lib/vscode.sh"
 # shellcheck source=steps/session.sh
 . "$OBUNTU_REPO/steps/session.sh"
+# shellcheck source=steps/shell.sh
+. "$OBUNTU_REPO/steps/shell.sh"
 # shellcheck source=steps/extras.sh
 . "$OBUNTU_REPO/steps/extras.sh"
 # shellcheck source=steps/themes.sh
 . "$OBUNTU_REPO/steps/themes.sh"
 
-# In install order: extras before themes, so the apps it installs get themed.
-# The shell category (Quickshell launcher and bar) arrives in milestone 3.
-ALL_CATEGORIES=(session extras themes)
+# In install order: extras before themes, so the apps it installs get themed;
+# shell after themes, so the launcher's palette is already rendered.
+ALL_CATEGORIES=(session extras themes shell)
 ONLY=''
 NO_TUI=0
 
@@ -154,7 +156,7 @@ review() {
     case $ans in
       "Yes, install") return 0 ;;
       Change) say "Re-run with --only <categories> to pick what to install."; exit 0 ;;
-      Details) say "Log for this run: $OBUNTU_LOG"; say "Pinned: niri $NIRI_TAG ($NIRI_COMMIT)" ;;
+      Details) say "Log for this run: $OBUNTU_LOG"; say "Pinned: niri $NIRI_TAG ($NIRI_COMMIT), Quickshell $QUICKSHELL_TAG ($QUICKSHELL_COMMIT)" ;;
     esac
   done
 }
@@ -241,8 +243,9 @@ summary() {
 Next: log out, click the gear on the login screen and pick "Niri".
 GNOME stays the default; pick "Ubuntu" there to go back.
 
-  Super+Return  Ghostty          Alt+Space  launcher (from milestone 3)
-  Super+H/J/K/L focus            Super+Shift+/  all keys
+  Super+Return  Ghostty          Alt+Space      launcher
+  Super+H/J/K/L focus            Super+Shift+T  themes
+  Super+Shift+/ all keys
 
 Recovery:
   ./uninstall.sh                      undo everything Obuntu did

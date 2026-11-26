@@ -11,6 +11,7 @@ usage() {
   cat <<EOF
 Usage: obuntu <command>
 
+  shell       run Quickshell with Obuntu's launcher and bar (niri starts it)
   wallpaper   (re)start swaybg with the current theme's wallpaper (niri only)
   version     print the Obuntu version and the pinned niri and Quickshell tags
   help        this text
@@ -36,6 +37,18 @@ cmd_wallpaper() {
   exec swaybg -c "${color:-#1a1b26}"
 }
 
+cmd_shell() {
+  local qs=$HOME/.local/bin/qs dir=${XDG_DATA_HOME:-$HOME/.local/share}/obuntu/quickshell
+  [[ -x $qs ]] || { echo "obuntu shell: Quickshell is not installed (./install.sh --only shell)" >&2; return 1; }
+  # Qt has no icon theme of its own outside GNOME: use the one GNOME uses
+  # (read only; nothing is changed).
+  if [[ -z ${QS_ICON_THEME:-} ]] && have gsettings; then
+    QS_ICON_THEME=$(gsettings get org.gnome.desktop.interface icon-theme 2>/dev/null | tr -d "'")
+    export QS_ICON_THEME
+  fi
+  exec "$qs" -n -p "$dir"
+}
+
 cmd_version() {
   # shellcheck source=../versions.env
   . "$OBUNTU_SOURCE/versions.env"
@@ -45,6 +58,7 @@ cmd_version() {
 }
 
 case ${1:-help} in
+  shell) cmd_shell ;;
   wallpaper) cmd_wallpaper ;;
   version | --version) cmd_version ;;
   help | -h | --help) usage ;;

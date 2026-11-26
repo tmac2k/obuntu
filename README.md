@@ -5,8 +5,8 @@ Wayland session with a keyboard launcher, a top bar and one-command themes.
 It is added as a **second** session at the login screen. GNOME stays
 installed, stays the default, and is never changed.
 
-> Status: milestones 1 (the niri session) and 2 (the theme manager). The
-> launcher, bar and the full installer UI follow in milestones 3 to 5.
+> Status: milestones 1 to 3 (the niri session, the theme manager and the
+> launcher). The bar and the full installer UI follow in milestones 4 and 5.
 
 ## Install
 
@@ -27,10 +27,10 @@ Then log out, click the gear on the login screen, and pick **Niri**.
 | Keys | Does |
 | --- | --- |
 | Super+Return | Ghostty |
-| Alt+Space | the launcher (milestone 3) |
+| Alt+Space | the launcher: apps, commands, themes ([how it works](quickshell/README.md)) |
 | Super+H/J/K/L, Super+Shift+H/J/K/L | focus, move |
 | Ctrl+Alt+Left/Right | previous, next workspace |
-| Super+Shift+T | theme picker (milestone 3) |
+| Super+Shift+T | the launcher's theme list |
 | Super+Shift+/ | every key |
 | Super+Shift+E | log out |
 
