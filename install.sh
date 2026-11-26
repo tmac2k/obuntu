@@ -120,6 +120,7 @@ choose_categories() {
     fi
   done
   if ((${#offer[@]} == 0)); then
+    refresh_source
     ok "nothing to install"; exit 0
   fi
   if [[ -n $ONLY ]]; then
@@ -138,6 +139,18 @@ choose_categories() {
     why=$("${c}_conflict" || true)
     [[ -z $why ]] || die "$c: $why. Remove it first, or leave $c out with --only."
   done
+}
+
+# Everything is installed already, but this checkout may be newer than the
+# copy the session runs from (the launcher, the bar, the commands): bring the
+# copy up to date. The copy is Obuntu's own folder (a "generated" dir-create),
+# so it is refreshed in place, like every install run does.
+refresh_source() {
+  [[ -d $OBUNTU_SOURCE && ! $OBUNTU_REPO -ef $OBUNTU_SOURCE ]] || return 0
+  diff -rq --exclude=.git -- "$OBUNTU_REPO" "$OBUNTU_SOURCE" >/dev/null 2>&1 && return 0
+  if [[ $OBUNTU_DRY_RUN == 1 ]]; then say "Would update Obuntu's files in $OBUNTU_SOURCE"; return 0; fi
+  tar --exclude=.git -C "$OBUNTU_REPO" -cf - . | tar -C "$OBUNTU_SOURCE" -xf -
+  ok "updated Obuntu's files in $OBUNTU_SOURCE (log out and back in to niri, or reload the launcher)"
 }
 
 # ---- 3. Review ----
