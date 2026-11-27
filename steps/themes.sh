@@ -10,7 +10,7 @@
 # a marked block of lines, a link, or a single setting.
 
 THEMES_PACKAGES=(ghostty jq git)
-THEME_COMMANDS=(theme-set theme-update theme-refresh theme-list theme-current theme-bg-next theme-bg-set theme-pick theme-color)
+THEME_COMMANDS=(theme-set theme-update theme-refresh theme-list theme-current theme-bg-next theme-bg-set theme-pick theme-color theme-dark-mode)
 XDG_CFG=${XDG_CONFIG_HOME:-$HOME/.config}
 OBUNTU_CFG=$XDG_CFG/obuntu
 OBUNTU_CURRENT=$OBUNTU_CFG/current

@@ -1,0 +1,130 @@
+# ~/.config/obuntu/menu/commands/services.toml
+# The launcher's Services: the programs that run in the background of the
+# niri session. Add one with a [[category]] under "services/".
+
+[[category]]
+id = "services/notifications"
+title = "Notifications"
+subtitle = "mako: the notification popups"
+glyph = ""
+order = 0
+keywords = ["mako", "notifications", "popups"]
+
+[[command]]
+id = "mako-dnd"
+title = "Do Not Disturb"
+subtitle = "On or off: hides new popups (they're kept)"
+category = "services/notifications"
+order = 1
+keywords = ["dnd", "quiet", "silence", "focus"]
+glyph = ""
+exec = "makoctl"
+args = ["mode", "-t", "do-not-disturb"]
+keep_open = true
+
+[[command]]
+id = "mako-dismiss"
+title = "Dismiss All"
+category = "services/notifications"
+order = 2
+keywords = ["clear", "close"]
+glyph = ""
+exec = "makoctl"
+args = ["dismiss", "--all"]
+
+[[command]]
+id = "mako-restore"
+title = "Show the Last One Again"
+category = "services/notifications"
+order = 3
+keywords = ["restore", "history"]
+glyph = ""
+exec = "makoctl"
+args = ["restore"]
+
+[[command]]
+id = "mako-reload"
+title = "Reload"
+subtitle = "Reread mako's config (the theme's colors)"
+category = "services/notifications"
+order = 4
+glyph = ""
+exec = "makoctl"
+args = ["reload"]
+
+[[category]]
+id = "services/wallpaper"
+title = "Wallpaper"
+subtitle = "swaybg: the theme's background"
+glyph = ""
+order = 1
+keywords = ["swaybg", "background", "wallpaper"]
+
+[[command]]
+id = "wallpaper-next"
+title = "Next Wallpaper"
+category = "services/wallpaper"
+order = 1
+glyph = ""
+exec = "theme-bg-next"
+keep_open = true
+
+[[command]]
+id = "wallpaper-restart"
+title = "Restart"
+subtitle = "Start swaybg again with the current wallpaper"
+category = "services/wallpaper"
+order = 2
+glyph = ""
+exec = "obuntu"
+args = ["wallpaper"]
+
+[[category]]
+id = "services/theme-updates"
+title = "Theme Updates"
+subtitle = "Downloads new and updated themes once a day"
+glyph = ""
+order = 2
+keywords = ["themes", "download", "timer", "update"]
+
+[[command]]
+id = "theme-update"
+title = "Update Now"
+subtitle = "Download new and updated themes"
+category = "services/theme-updates"
+order = 1
+keywords = ["download", "theme"]
+glyph = ""
+exec = "theme-update"
+
+[[command]]
+id = "theme-update-on"
+title = "Daily Updates: On"
+subtitle = "Start the daily timer"
+category = "services/theme-updates"
+order = 2
+keywords = ["enable", "timer"]
+glyph = ""
+exec = "systemctl"
+args = ["--user", "enable", "--now", "obuntu-theme-update.timer"]
+
+[[command]]
+id = "theme-update-off"
+title = "Daily Updates: Off"
+subtitle = "Stop the daily timer; Update Now still works"
+category = "services/theme-updates"
+order = 3
+keywords = ["disable", "timer"]
+glyph = ""
+exec = "systemctl"
+args = ["--user", "disable", "--now", "obuntu-theme-update.timer"]
+
+[[command]]
+id = "theme-update-log"
+title = "Show the Log"
+category = "services/theme-updates"
+order = 4
+keywords = ["journal", "errors"]
+glyph = ""
+exec = "ghostty"
+args = ["-e", "journalctl", "--user", "-u", "obuntu-theme-update.service", "-e"]

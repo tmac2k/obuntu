@@ -6,10 +6,11 @@ import Quickshell.Wayland
 // The launcher: a centered overlay that takes the keyboard. Quickshell keeps
 // it loaded, so opening it only maps the window (obuntu-menu toggle).
 //
-//   type       fuzzy search          Enter       run the selected item
-//   ↑ ↓, Ctrl+K/J, Ctrl+P/N          Tab         open its sub-list (a category,
-//   PgUp PgDn  move the selection                the theme list, a command's actions)
-//   Esc        close                 Backspace   with nothing typed: back up
+//   type       fuzzy search          Enter       run it, or open the category
+//   ↑ ↓, Ctrl+K/J, Ctrl+P/N          Tab, →      open its sub-list (a category,
+//   PgUp PgDn  move the selection                its list, a command's actions)
+//   Esc        close                 Backspace,  with nothing typed: back up
+//   @ ! first  search Apps / System  ←, Shift+Tab
 Scope {
     id: launcher
 
@@ -19,6 +20,7 @@ Scope {
     // command's actions, which aren't a category.
     property var stack: []
     property var results: []
+    property string scope: ""     // what the results come from: the list, or "" for everything
     property int selected: 0
     property var armed: null      // an item with confirm = true, waiting for a second Enter
     property string message: ""
@@ -47,10 +49,7 @@ Scope {
     function show(category) {
         warming = false;
         stack = [];
-        if (category) {
-            const c = Catalog.find("cat:" + category);
-            if (c) stack = [{ id: c.id, title: c.title }];
-        }
+        if (category) stack = Catalog.trail(category);
         query = "";
         armed = null;
         message = "";
@@ -70,15 +69,30 @@ Scope {
         if (level && level.items) {
             const q = query.trim();
             results = level.items.filter(it => !q || it.title.toLowerCase().indexOf(q.toLowerCase()) >= 0);
+            scope = path;
         } else {
-            results = Catalog.search(query, path, 60);
+            const r = Catalog.search(query, path, 0);
+            results = r.items;
+            scope = r.scope;
         }
         if (selected >= results.length) selected = Math.max(0, results.length - 1);
+        selected = selectable(selected, 1);
+    }
+
+    // The nearest row from `at` in direction `step` that can be selected
+    // (headings can't), or `at` itself if there's none.
+    function selectable(at, step) {
+        for (let i = at; i >= 0 && i < results.length; i += step)
+            if (results[i].kind !== "heading") return i;
+        for (let i = at; i >= 0 && i < results.length; i -= step)
+            if (results[i].kind !== "heading") return i;
+        return at;
     }
 
     function move(delta) {
         if (!results.length) return;
-        selected = Math.max(0, Math.min(results.length - 1, selected + delta));
+        const to = Math.max(0, Math.min(results.length - 1, selected + delta));
+        selected = selectable(to, delta > 0 ? 1 : -1);
         armed = null;
     }
 
@@ -87,11 +101,9 @@ Scope {
             stack = stack.concat([{ id: item.id, title: item.title }]);
         } else if (item.actions && item.actions.length) {
             stack = stack.concat([{ id: item.key, title: item.title, items: [item].concat(item.actions) }]);
-        } else if (item.kind === "theme" || item.category === "themes") {
-            if (path === "themes") return;
-            stack = [{ id: "themes", title: "Themes" }];
         } else if (item.category && item.category !== path) {
-            stack = stack.concat([{ id: item.category, title: Catalog.categoryTitle(item.category) }]);
+            // A search result from elsewhere: go to the list it is in.
+            stack = Catalog.trail(item.category);
         } else {
             return;
         }
@@ -116,6 +128,7 @@ Scope {
     function activate(item) {
         if (!item) return;
         if (item.kind === "category") { enter(item); return; }
+        if (item.kind === "info" || item.kind === "heading") return;
         if (item.confirm && armed !== item) {
             armed = item;
             return;
@@ -125,6 +138,11 @@ Scope {
         if (item.internal === "reload") {
             hide();
             Quickshell.reload(true);
+            return;
+        }
+        if (item.internal === "quit") {
+            hide();
+            Qt.quit();
             return;
         }
         Quickshell.execDetached([Catalog.helper + "/menu-run", item.title].concat(item.argv));
@@ -147,11 +165,14 @@ Scope {
         target: "launcher"
         function toggle(): void { launcher.toggle(); }
         function hide(): void { launcher.hide(); }
-        // A category id: "themes", "apps", "system", or one from a command file.
+        // A category id: "apps", "appearance", "themes" (Obuntu Themes),
+        // "appearance/omarchy", "keybinds", "services", "about", "system",
+        // "system/settings", or one from a command file.
         function open(category: string): void { launcher.show(category); }
         function isOpen(): bool { return launcher.shown; }
         // Run one item by its key, as if picked: "theme:rose-pine", "sys:lock",
-        // "cmd:<id>", "app:<desktop id>". Returns false if there's no such item.
+        // "set:wifi", "look:dark-mode", "about:reload", "cmd:<id>",
+        // "app:<desktop id>". Returns false if there's no such item.
         function run(key: string): bool {
             const item = Catalog.find(key);
             if (!item) return false;
@@ -295,7 +316,7 @@ Scope {
                         Text {
                             textFormat: Text.PlainText
                             visible: !input.text
-                            text: launcher.level ? "Search " + launcher.level.title : "Search apps, commands and themes"
+                            text: launcher.level ? "Search " + launcher.level.title : "Go…"
                             color: Theme.muted
                             font: input.font
                         }
@@ -317,6 +338,11 @@ Scope {
                                 launcher.activate(item);
                             } else if (event.key === Qt.Key_Tab) {
                                 if (item) launcher.enter(item);
+                            } else if (event.key === Qt.Key_Right && input.cursorPosition === input.text.length
+                                       && item && (item.kind === "category" || (item.actions && item.actions.length))) {
+                                launcher.enter(item);
+                            } else if (event.key === Qt.Key_Left && !input.text && launcher.stack.length) {
+                                launcher.back();
                             } else if (event.key === Qt.Key_Backtab) {
                                 launcher.back();
                             } else if (event.key === Qt.Key_Backspace && !input.text) {
@@ -346,11 +372,28 @@ Scope {
                         required property var modelData
                         required property int index
                         readonly property bool current: index === launcher.selected
+                        readonly property bool heading: modelData.kind === "heading"
                         width: list.width
-                        height: 44
+                        height: heading ? 30 : 44
+
+                        // A section label in Keybinds: never selected.
+                        Text {
+                            textFormat: Text.PlainText
+                            visible: row.heading
+                            x: 12
+                            anchors.bottom: parent.bottom
+                            anchors.bottomMargin: 4
+                            text: row.modelData.title.toUpperCase()
+                            color: Theme.accent
+                            font.family: Theme.font
+                            font.pixelSize: 11
+                            font.bold: true
+                            font.letterSpacing: 1
+                        }
 
                         Rectangle {
                             anchors.fill: parent
+                            visible: !row.heading
                             radius: 8
                             color: row.current ? Theme.selection : "transparent"
                             Rectangle {
@@ -366,6 +409,7 @@ Scope {
                         // Icon: an app's own, a theme's colors, or a glyph.
                         Item {
                             id: iconBox
+                            visible: !row.heading
                             x: 12
                             width: 28
                             height: 28
@@ -409,6 +453,7 @@ Scope {
                         }
 
                         Column {
+                            visible: !row.heading
                             anchors.left: iconBox.right
                             anchors.leftMargin: 12
                             anchors.right: side.left
@@ -419,7 +464,7 @@ Scope {
                                 textFormat: Text.PlainText
                                 width: parent.width
                                 elide: Text.ElideRight
-                                text: launcher.path === "themes" && row.modelData.name ? row.modelData.name : row.modelData.title
+                                text: row.modelData.kind === "theme" && launcher.path === row.modelData.category ? row.modelData.name : row.modelData.title
                                 color: row.current ? Theme.selectionText : Theme.foreground
                                 font.family: Theme.font
                                 font.pixelSize: 15
@@ -440,6 +485,7 @@ Scope {
                         Text {
                             textFormat: Text.PlainText
                             id: side
+                            visible: !row.heading
                             anchors.right: parent.right
                             anchors.rightMargin: 12
                             anchors.verticalCenter: parent.verticalCenter
@@ -448,12 +494,14 @@ Scope {
                             font.pixelSize: 12
                             text: {
                                 const m = row.modelData;
-                                if (m.kind === "category") return "";
+                                if (m.kind === "category") return "›";
                                 if (m.theme && m.theme === Theme.name) return " current";
                                 if (m.actions && m.actions.length) return m.actions.length + " more ";
                                 if (m.hint) return m.hint;
-                                if (launcher.path === "" && m.kind === "app") return "App";
-                                if (launcher.path === "" && m.category) return Catalog.categoryTitle(m.category);
+                                // A search result from outside this list: where it lives.
+                                if (m.kind === "app" && launcher.path !== "apps") return "App";
+                                if ((m.category || "") !== launcher.path && m.category) return Catalog.categoryTitle(m.category);
+                                if (m.kind === "command" && !m.category && launcher.path !== "") return "Home";
                                 return "";
                             }
                         }
@@ -461,6 +509,7 @@ Scope {
                         MouseArea {
                             anchors.fill: parent
                             hoverEnabled: false
+                            enabled: !row.heading
                             onClicked: { launcher.selected = row.index; launcher.activate(row.modelData); }
                         }
                     }
@@ -501,7 +550,7 @@ Scope {
                         id: keys
                         anchors.right: parent.right
                         anchors.rightMargin: 4
-                        text: "↵ run   ⇥ open   esc close"
+                        text: launcher.level ? "↵ run   ⇥ open   ⌫ back   esc close" : "↵ run   ⇥ open   @ apps   ! system   esc close"
                         color: Theme.muted
                         font.family: Theme.font
                         font.pixelSize: 11

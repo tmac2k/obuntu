@@ -19,3 +19,7 @@ border-color={{ muted }}
 [urgency=critical]
 border-color={{ red }}
 default-timeout=0
+
+# The launcher's Services › Notifications › Do Not Disturb (makoctl mode -t).
+[mode=do-not-disturb]
+invisible=1

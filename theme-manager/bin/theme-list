@@ -5,18 +5,34 @@
 #   --names     folder names (rose-pine) instead of display names
 #   --swatches  one tab-separated line per theme, for the launcher: name,
 #               display name, mode, then the background, foreground, accent,
-#               red, green, yellow and blue colors (empty if unknown), and a
-#               * on the current theme
+#               red, green, yellow and blue colors (empty if unknown), a
+#               * on the current theme, and where it comes from: obuntu
+#               (Obuntu's own and the bundled ones), omarchy, or yours
 set -euo pipefail
 self=$(readlink -f -- "${BASH_SOURCE[0]}")
 # shellcheck source=../lib/common.sh
 source "$(dirname -- "$self")/../lib/common.sh"
+# shellcheck source=../lib/sources.sh
+source "$(dirname -- "$self")/../lib/sources.sh"
 case "${1:-}" in -h | --help) sed -n "2,/^set -/p" "$self" | sed "\$d; s/^# \\{0,1\\}//"; exit 0 ;; esac
 case "${1:-}" in
   "") theme_names | while IFS= read -r name; do display_name "$name"; printf '\n'; done ;;
   --names) theme_names ;;
   --swatches)
     current="$(current_name || true)"
+    primary=''
+    if spec=$(source_spec THEMES_PRIMARY) && [[ -n $spec ]]; then
+      read -r _ path <<<"$spec"
+      primary="$SOURCES_DIR/primary/$path"
+    fi
+    # Fetched themes are Omarchy's unless the primary source has one by that
+    # name (a clash is renamed omarchy-<name>); bundled ones are Obuntu's.
+    origin() {
+      if user_theme_dir "$1" >/dev/null; then echo yours
+      elif [[ -d "$FETCHED_THEMES/$1" && ( $1 == omarchy-* || -n $primary && ! -d "$primary/$1" ) ]]; then echo omarchy
+      else echo obuntu
+      fi
+    }
     theme_names | while IFS= read -r name; do
       dir="$(user_theme_dir "$name" || builtin_theme_dir "$name" || true)"
       pal=''
@@ -30,7 +46,7 @@ case "${1:-}" in
         [[ "$value" =~ ^#[0-9a-fA-F]{6}$ ]] || value=''
         printf '\t%s' "$value"
       done
-      printf '\t%s\n' "$([[ "$name" == "$current" ]] && echo '*')"
+      printf '\t%s\t%s\n' "$([[ "$name" == "$current" ]] && echo '*')" "$(origin "$name")"
     done ;;
   *) die "theme-list: unknown option $1" ;;
 esac

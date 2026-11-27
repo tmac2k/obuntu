@@ -1,0 +1,27 @@
+#!/usr/bin/env bash
+# obuntu:summary=Switch GNOME's color scheme between dark and light (only with OBUNTU_GNOME_SYNC=1).
+#
+# Usage: theme-dark-mode [dark | light]
+#   With no argument, toggles. Apps that follow GNOME's color scheme switch
+#   with it; Obuntu's own colors follow the theme, so pick a light or dark
+#   theme for those. The next theme-set matches GNOME to the theme again.
+set -euo pipefail
+self=$(readlink -f -- "${BASH_SOURCE[0]}")
+# shellcheck source=../lib/common.sh
+source "$(dirname -- "$self")/../lib/common.sh"
+# shellcheck source=../lib/reloaders.sh
+source "$(dirname -- "$self")/../lib/reloaders.sh"
+case "${1:-}" in -h | --help) sed -n "2,/^set -/p" "$self" | sed "\$d; s/^# \\{0,1\\}//"; exit 0 ;; esac
+if [[ $(setting OBUNTU_GNOME_SYNC 0) != 1 ]]; then
+  msg="Dark mode follows the theme: pick a light or a dark one. To let Obuntu change GNOME's color scheme too, set OBUNTU_GNOME_SYNC=1 in ~/.config/obuntu/config."
+  command -v notify-send >/dev/null && notify-send -a Obuntu -- "Dark mode" "$msg"
+  echo "$msg" >&2
+  exit 0
+fi
+command -v gsettings >/dev/null || die "theme-dark-mode: gsettings is not installed"
+case "${1:-}" in
+  dark | light) mode=$1 ;;
+  "") [[ $(gsettings get org.gnome.desktop.interface color-scheme) == "'prefer-dark'" ]] && mode=light || mode=dark ;;
+  *) die "theme-dark-mode: unknown option $1" ;;
+esac
+reload_gnome "$mode"

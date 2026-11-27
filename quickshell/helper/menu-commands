@@ -5,12 +5,13 @@
     menu-commands --check [DIR ...]
                                 print the problems only; exit 1 if there are any
 
-Each *.toml file holds [[command]], [[category]] and [[command.action]]
-tables (the format is in quickshell/README.md). Every command becomes an
+Each *.toml file holds [[command]], [[category]], [[command.action]] and
+[[keybind]] tables (the format is in quickshell/README.md). Every command becomes an
 argv list here, so the launcher never parses a command line itself and never
 runs a shell unless a command asks for one with `shell` or `command`.
 
-Output: {"commands": [...], "categories": [...], "errors": ["file: message"]}
+Output: {"commands": [...], "categories": [...], "keybinds": [...],
+         "errors": ["file: message"], "version": "0.1.0"}
 """
 
 import json
@@ -27,7 +28,8 @@ DEFAULT_DIR = os.path.join(CONFIG, "obuntu", "menu", "commands")
 # session's PATH may not have them.
 EXTRA_PATH = [os.path.join(HOME, ".local", "bin"), os.path.join(HOME, ".cargo", "bin"), "/usr/local/bin"]
 ACTION_KEYS = ("exec", "shell", "command", "url", "open")
-BUILTIN_CATEGORIES = {"apps", "themes", "system"}
+BUILTIN_CATEGORIES = {"apps", "appearance", "themes", "appearance/omarchy", "keybinds",
+                      "services", "about", "system", "system/settings"}
 
 
 def expand(value):
@@ -127,10 +129,36 @@ def read_file(path, out):
                 "parent": parent,
                 "glyph": text(cat, "glyph"),
                 "keywords": " ".join(strings(cat.get("keywords"), "keywords")),
-                "order": number(cat, "order"),
+                "order": number(cat, "order", 100),
             })
         except ValueError as e:
             out["errors"].append(f"{name}: category {i + 1}: {e}")
+
+    # Read-only rows under Keybinds: the key shows at the right, the title
+    # says what it does. A table with only `heading` (and `order`) is a
+    # section label, never selected and never found by a search.
+    keybinds = data.get("keybind", [])
+    for i, kb in enumerate(keybinds if isinstance(keybinds, list) else []):
+        try:
+            order = number(kb, "order", 100 + i)
+            heading = text(kb, "heading")
+            if heading:
+                if "key" in kb or "title" in kb:
+                    raise ValueError("has a heading, so it takes no key or title")
+                out["keybinds"].append({"id": slug(text(kb, "id") or heading), "heading": True,
+                                        "title": heading, "order": order, "file": name})
+                continue
+            key, title = text(kb, "key"), text(kb, "title")
+            if not key or not title:
+                raise ValueError("needs a key and a title")
+            out["keybinds"].append({
+                "id": slug(text(kb, "id") or key + " " + title), "heading": False,
+                "key": key, "title": title, "subtitle": text(kb, "subtitle"),
+                "keywords": " ".join([key] + strings(kb.get("keywords"), "keywords")),
+                "order": order, "file": name,
+            })
+        except ValueError as e:
+            out["errors"].append(f"{name}: keybind {i + 1}: {e}")
 
     commands = data.get("command", [])
     if not isinstance(commands, list):
@@ -173,10 +201,20 @@ def read_file(path, out):
             out["errors"].append(f"{name}: command {label}: {e}")
 
 
+def version():
+    """Obuntu's version, from the VERSION file of the tree this helper is in."""
+    path = os.path.join(os.path.dirname(os.path.realpath(__file__)), "..", "..", "VERSION")
+    try:
+        with open(path, encoding="utf-8") as f:
+            return f.readline().strip()
+    except OSError:
+        return ""
+
+
 def main(args):
     check = bool(args) and args[0] == "--check"
     dirs = (args[1:] if check else args) or [DEFAULT_DIR]
-    out = {"commands": [], "categories": [], "errors": []}
+    out = {"commands": [], "categories": [], "keybinds": [], "errors": [], "version": version()}
     for d in dirs:
         try:
             files = sorted(f for f in os.listdir(d) if f.endswith(".toml"))
@@ -205,11 +243,12 @@ def main(args):
                 known.add(sub)
                 out["categories"].append({"id": sub, "title": parts[n - 1].replace("-", " ").title(),
                                           "subtitle": "", "parent": "/".join(parts[:n - 1]),
-                                          "glyph": "", "keywords": "", "order": 0})
+                                          "glyph": "", "keywords": "", "order": 100})
     if check:
         for e in out["errors"]:
             print(e)
-        print(f"{len(out['commands'])} commands, {len(out['categories'])} categories, {len(out['errors'])} problems",
+        print(f"{len(out['commands'])} commands, {len(out['categories'])} categories, "
+              f"{len(out['keybinds'])} keybinds, {len(out['errors'])} problems",
               file=sys.stderr)
         return 1 if out["errors"] else 0
     json.dump(out, sys.stdout, ensure_ascii=False)

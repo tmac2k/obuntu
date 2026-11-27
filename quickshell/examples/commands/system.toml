@@ -1,31 +1,27 @@
 # ~/.config/obuntu/menu/commands/system.toml
-# Commands for the niri session. The launcher's own items (lock, log out,
-# reload the niri config) are built in and don't need a file.
+# Commands for the niri session, in the launcher's built-in categories (ids:
+# apps, appearance, themes, keybinds, services, about, system,
+# system/settings). The built-in items themselves (lock, sleep, volume,
+# power, the settings panels, ...) don't need a file.
 
 [[command]]
 id = "theme-next-background"
 title = "Next Wallpaper"
 subtitle = "The current theme's next background"
-category = "themes"
+category = "appearance"
+order = 5
 keywords = ["background", "wallpaper", "theme"]
 glyph = ""
 exec = "theme-bg-next"
 keep_open = true
 
 [[command]]
-id = "theme-update"
-title = "Update Themes"
-subtitle = "Download new and updated themes"
-category = "themes"
-keywords = ["download", "theme"]
-glyph = ""
-exec = "theme-update"
-
-[[command]]
 id = "niri-keys"
-title = "Keyboard Shortcuts"
-subtitle = "Super+Shift+/"
-category = "system"
+title = "Show niri's Key Overlay"
+subtitle = "Every key, over the desktop"
+category = "keybinds"
+order = 1
+hint = "Super+Shift+/"
 keywords = ["keys", "hotkeys", "bindings", "help"]
 glyph = ""
 exec = "niri"
@@ -36,6 +32,7 @@ id = "niri-overview"
 title = "Overview"
 subtitle = "Every workspace and window"
 category = "system"
+order = 40
 keywords = ["windows", "workspaces", "expose"]
 glyph = ""
 exec = "niri"
@@ -46,6 +43,7 @@ id = "screenshot"
 title = "Screenshot"
 subtitle = "Pick an area; saved to Pictures/Screenshots"
 category = "system"
+order = 41
 keywords = ["capture", "print"]
 glyph = ""
 exec = "niri"

@@ -121,6 +121,8 @@ choose_categories() {
   done
   if ((${#offer[@]} == 0)); then
     refresh_source
+    refresh_session_config
+    refresh_menu_examples
     ok "nothing to install"; exit 0
   fi
   if [[ -n $ONLY ]]; then
@@ -151,6 +153,35 @@ refresh_source() {
   if [[ $OBUNTU_DRY_RUN == 1 ]]; then say "Would update Obuntu's files in $OBUNTU_SOURCE"; return 0; fi
   tar --exclude=.git -C "$OBUNTU_REPO" -cf - . | tar -C "$OBUNTU_SOURCE" -xf -
   ok "updated Obuntu's files in $OBUNTU_SOURCE (log out and back in to niri, or reload the launcher)"
+}
+
+# The niri config is written once, by the session step, so a newer one in the
+# checkout (new keys, say) never reached ~/.config. Write it through the
+# journal, like an install does: the old file is kept in a new restore point.
+refresh_session_config() {
+  [[ -z $ONLY || ",$ONLY," == *,session,* ]] || return 0
+  session_present || return 0
+  cmp -s -- "$OBUNTU_REPO/session/niri/config.kdl" "$NIRI_HOME_CONFIG" &&
+    cmp -s -- "$OBUNTU_REPO/session/xdg-desktop-portal/niri-portals.conf" "$NIRI_PORTALS" && return 0
+  if [[ $OBUNTU_DRY_RUN == 1 ]]; then say "Would update $NIRI_HOME_CONFIG"; return 0; fi
+  journal_open_run "$NIRI_HOME_CONFIG" "$NIRI_PORTALS"
+  session_step_config
+  ok "updated $NIRI_HOME_CONFIG; niri reloads it by itself (old copy: ./uninstall.sh --run $(basename -- "$JOURNAL_RUN"))"
+}
+
+# The launcher's example command files: new ones, and newer versions of the
+# ones you haven't edited, through the journal (old copies in a restore point).
+refresh_menu_examples() {
+  [[ -z $ONLY || ",$ONLY," == *,shell,* ]] || return 0
+  shell_present || return 0
+  local todo=() paths=() f
+  mapfile -t todo < <(shell_examples_todo)
+  ((${#todo[@]})) || return 0
+  if [[ $OBUNTU_DRY_RUN == 1 ]]; then say "Would update the launcher's example commands: ${todo[*]}"; return 0; fi
+  for f in "${todo[@]}"; do paths+=("$MENU_COMMANDS/$f"); done
+  journal_open_run "${paths[@]}"
+  shell_step_examples
+  ok "updated the launcher's example commands: ${todo[*]} (old copies: ./uninstall.sh --run $(basename -- "$JOURNAL_RUN"))"
 }
 
 # ---- 3. Review ----
@@ -380,7 +411,7 @@ summary() {
     "Next: log out, click the gear on the login screen and pick \"Niri\"."
     "GNOME stays the default; pick \"Ubuntu\" there to go back."
     ""
-    "  Super+Return   Ghostty        Alt+Space      launcher"
+    "  Super+Return   Ghostty        Super+Space    launcher"
     "  Super+H/J/K/L  focus          Super+Shift+T  themes"
     "  Super+Shift+/  every key"
     ""

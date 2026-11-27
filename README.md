@@ -35,9 +35,9 @@ Then log out, click the gear on the login screen, and pick **Niri**.
 | Keys | Does |
 | --- | --- |
 | Super+Return | Ghostty |
-| Alt+Space | the launcher: apps, commands, themes ([how it works](quickshell/README.md)) |
+| Super+Space | the launcher: apps, commands, themes ([how it works](quickshell/README.md)) |
 | Super+H/J/K/L, Super+Shift+H/J/K/L | focus, move |
-| Ctrl+Alt+Left/Right | previous, next workspace |
+| Ctrl+Alt+Left/Right, Super+Ctrl+Left/Right | previous, next workspace |
 | Super+Shift+T | the launcher's theme list |
 | Super+Shift+/ | every key |
 | Super+Shift+E | log out |

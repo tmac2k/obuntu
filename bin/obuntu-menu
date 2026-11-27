@@ -3,13 +3,14 @@
 # Quickshell's IPC: the launcher stays resident in the niri session's
 # Quickshell, so this only shows or hides its window.
 #
-#   obuntu-menu [toggle]   open it, or close it if it is open (Alt+Space)
+#   obuntu-menu [toggle]   open it, or close it if it is open (Super+Space)
 #   obuntu-menu show | hide
-#   obuntu-menu themes     open it on the theme list (Super+Shift+T)
-#   obuntu-menu open CAT   open it on a category: apps, system, or one from
-#                          a command file
+#   obuntu-menu themes     open it on Appearance › Obuntu Themes (Super+Shift+T)
+#   obuntu-menu open CAT   open it on a category: apps, appearance, themes,
+#                          appearance/omarchy, keybinds, services, about,
+#                          system, system/settings, or one from a command file
 #   obuntu-menu run KEY    run one item as if picked: theme:rose-pine,
-#                          sys:lock, cmd:<id>, app:<desktop id>
+#                          sys:lock, set:wifi, cmd:<id>, app:<desktop id>
 #   obuntu-menu bench [N]  open and close it N times (default 10) and print
 #                          how long each open took, hotkey to first frame
 set -uo pipefail

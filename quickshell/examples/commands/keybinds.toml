@@ -1,0 +1,206 @@
+# ~/.config/obuntu/menu/commands/keybinds.toml
+# The launcher's Keybinds: niri's keys in this session (from
+# ~/.config/niri/config.kdl). Read-only rows: the key at the right, what it
+# does on the left. A table with only heading (and order) starts a section.
+# The launcher adds its own keys after these.
+
+[[keybind]]
+heading = "Obuntu"
+order = 10
+
+[[keybind]]
+key = "Super+Space"
+title = "Open the launcher"
+order = 11
+
+[[keybind]]
+key = "Super+Shift+T"
+title = "Pick a theme"
+order = 12
+
+[[keybind]]
+key = "Super+Return"
+title = "Open a terminal: Ghostty"
+order = 13
+
+[[keybind]]
+key = "Super+Alt+L"
+title = "Lock the screen"
+order = 14
+
+[[keybind]]
+key = "Super+Shift+/"
+title = "Show every key"
+order = 15
+subtitle = "niri's key overlay"
+
+[[keybind]]
+heading = "Getting around"
+order = 16
+
+[[keybind]]
+key = "Super+H / L"
+title = "Focus the column left / right"
+order = 17
+subtitle = "Or Super+Left / Right"
+
+[[keybind]]
+key = "Super+J / K"
+title = "Focus down / up"
+order = 18
+subtitle = "The window, or the next workspace"
+
+[[keybind]]
+key = "Super+Home / End"
+title = "First / last column"
+order = 19
+
+[[keybind]]
+key = "Super+O"
+title = "Overview"
+order = 20
+subtitle = "Every workspace and window"
+
+[[keybind]]
+heading = "Moving windows"
+order = 21
+
+[[keybind]]
+key = "Super+Shift+H / L"
+title = "Move the column left / right"
+order = 22
+subtitle = "Or Super+Shift+Left / Right"
+
+[[keybind]]
+key = "Super+Shift+J / K"
+title = "Move the window down / up"
+order = 23
+subtitle = "Or to the next workspace"
+
+[[keybind]]
+heading = "Workspaces"
+order = 24
+
+[[keybind]]
+key = "Ctrl+Alt+Left / Right"
+title = "Previous / next workspace"
+order = 25
+subtitle = "Or Super+Ctrl+Left / Right"
+
+[[keybind]]
+key = "Ctrl+Alt+Shift+Left / Right"
+title = "Send the column a workspace up / down"
+order = 26
+
+[[keybind]]
+key = "Super+1…9"
+title = "Go to workspace"
+order = 27
+
+[[keybind]]
+key = "Super+Shift+1…9"
+title = "Send the column to workspace"
+order = 28
+
+[[keybind]]
+heading = "Monitors"
+order = 29
+
+[[keybind]]
+key = "Super+Alt+Left / Right"
+title = "Focus the monitor left / right"
+order = 30
+
+[[keybind]]
+key = "Super+Shift+Ctrl+Left / Right"
+title = "Send the column to the monitor left / right"
+order = 31
+
+[[keybind]]
+heading = "Windows and columns"
+order = 32
+
+[[keybind]]
+key = "Super+Q"
+title = "Close the window"
+order = 33
+
+[[keybind]]
+key = "Super+R"
+title = "Cycle column width"
+order = 34
+
+[[keybind]]
+key = "Super+Minus / Equal"
+title = "Narrower / wider"
+order = 35
+
+[[keybind]]
+key = "Super+F"
+title = "Maximize the column"
+order = 36
+
+[[keybind]]
+key = "Super+Shift+F"
+title = "Full screen"
+order = 37
+
+[[keybind]]
+key = "Super+C"
+title = "Center the column"
+order = 38
+
+[[keybind]]
+key = "Super+V"
+title = "Float or tile the window"
+order = 39
+
+[[keybind]]
+key = "Super+W"
+title = "Tabs for this column"
+order = 40
+
+[[keybind]]
+key = "Super+[ / ]"
+title = "Take in or push out a window"
+order = 41
+subtitle = "Left / right"
+
+[[keybind]]
+heading = "Screenshots"
+order = 42
+
+[[keybind]]
+key = "Print"
+title = "Screenshot an area"
+order = 43
+
+[[keybind]]
+key = "Ctrl+Print"
+title = "Screenshot the screen"
+order = 44
+
+[[keybind]]
+key = "Alt+Print"
+title = "Screenshot the window"
+order = 45
+
+[[keybind]]
+heading = "Session"
+order = 46
+
+[[keybind]]
+key = "Super+Escape"
+title = "Let the app have every key"
+order = 47
+subtitle = "Toggles; for remote desktops and VMs"
+
+[[keybind]]
+key = "Super+Shift+P"
+title = "Turn off the monitors"
+order = 48
+
+[[keybind]]
+key = "Super+Shift+E"
+title = "Log out"
+order = 49

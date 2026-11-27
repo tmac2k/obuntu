@@ -60,6 +60,21 @@ json_parse() {
   done
 }
 
+# journal_last_sha PATH: the sha256 of what Obuntu last wrote to PATH, from
+# every restore point's journal, oldest first. Fails if it never wrote it.
+# A file whose checksum still matches is one the user hasn't edited.
+journal_last_sha() {
+  local key line last='' f
+  key="\"path\":$(json_str "$1"),"
+  for f in "$OBUNTU_RESTORE"/*/journal.jsonl; do
+    [[ -f $f ]] || continue
+    while IFS= read -r line; do
+      [[ $line == *'"type":"file-create"'* || $line == *'"type":"file-modify"'* ]] && last=$line
+    done < <(grep -F -- "$key" "$f")
+  done
+  [[ -n $last ]] && json_parse "$last" && [[ -n ${J[sha256]:-} ]] && printf '%s' "${J[sha256]}"
+}
+
 # ---- Writing ----
 
 JOURNAL_RUN=''      # restore point directory of the current run

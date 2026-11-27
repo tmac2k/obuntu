@@ -1,0 +1,26 @@
+#!/usr/bin/env bash
+# menu-theme-copy: the launcher's Appearance › Customize Current Theme…
+# Copies the current theme's files (not its wallpapers, which still apply)
+# into ~/.config/obuntu/themes/<name>/, where yours wins over the built-in
+# copy, then opens that folder. An existing copy is opened, never replaced.
+set -euo pipefail
+bin=$HOME/.local/bin
+config=${XDG_CONFIG_HOME:-$HOME/.config}/obuntu
+data=${XDG_DATA_HOME:-$HOME/.local/share}/obuntu
+name=$("$bin/theme-current" --name)
+case $name in "" | .* | */*) echo "menu-theme-copy: no usable theme name" >&2; exit 1 ;; esac
+dest=$config/themes/$name
+if [[ ! -d $dest ]]; then
+  src=''
+  for d in "$data/themes/$name" "$data/theme-manager/themes/$name"; do
+    [[ -d $d ]] && { src=$d; break; }
+  done
+  [[ -n $src ]] || { echo "menu-theme-copy: can't find the files of $name" >&2; exit 1; }
+  mkdir -p -- "$dest"
+  for f in "$src"/*; do
+    [[ -f $f && ! -L $f ]] && cp -- "$f" "$dest/"
+  done
+  command -v notify-send >/dev/null &&
+    notify-send -a Obuntu -- "Theme copied" "Edit colors.toml in ~/.config/obuntu/themes/$name, then pick the theme again."
+fi
+exec xdg-open "$dest"

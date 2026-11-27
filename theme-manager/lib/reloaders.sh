@@ -94,11 +94,13 @@ reload_wallpaper() {
 # ~/.config/obuntu/config (off by default). The value from before the first
 # change is kept, and uninstall.sh puts it back.
 GNOME_BEFORE="${XDG_STATE_HOME:-$HOME/.local/state}/obuntu/gnome-sync.before"
+# reload_gnome [dark|light]: GNOME's color scheme to match the theme (or the
+# mode given, for theme-dark-mode). Only with OBUNTU_GNOME_SYNC=1.
 reload_gnome() {
   [[ $(setting OBUNTU_GNOME_SYNC 0) == 1 ]] || return 0
   command -v gsettings >/dev/null || return 0
   local mode want key=color-scheme schema=org.gnome.desktop.interface
-  mode=$(palette_get mode)
+  mode=${1:-$(palette_get mode)}
   case $mode in dark) want="'prefer-dark'" ;; light) want="'default'" ;; *) return 0 ;; esac
   if [[ ! -f $GNOME_BEFORE ]]; then
     mkdir -p "$(dirname "$GNOME_BEFORE")"

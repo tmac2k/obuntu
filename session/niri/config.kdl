@@ -62,7 +62,7 @@ environment {
 
 // Session programs. They are Wayland clients, so they exit with niri and never
 // run in the GNOME session. Nothing goes in ~/.config/autostart.
-// Quickshell runs the launcher and the bar. It stays resident, so Alt+Space
+// Quickshell runs the launcher and the bar. It stays resident, so Super+Space
 // only shows the launcher's window.
 spawn-sh-at-startup "exec ~/.local/bin/obuntu shell"
 spawn-sh-at-startup "exec ~/.local/bin/obuntu wallpaper"
@@ -82,7 +82,7 @@ layer-rule {
 
 binds {
     // Obuntu
-    Alt+Space hotkey-overlay-title="Open the launcher" { spawn-sh "~/.local/bin/obuntu-menu toggle"; }
+    Mod+Space hotkey-overlay-title="Open the launcher" { spawn-sh "~/.local/bin/obuntu-menu toggle"; }
     Mod+Shift+T hotkey-overlay-title="Pick a theme" { spawn-sh "~/.local/bin/obuntu-menu themes"; }
     Mod+Return hotkey-overlay-title="Open a terminal: Ghostty" { spawn "ghostty"; }
     Mod+Alt+L hotkey-overlay-title="Lock the screen" { spawn "swaylock" "-f"; }
@@ -113,6 +113,8 @@ binds {
     Ctrl+Alt+Right { focus-workspace-down; }
     Ctrl+Alt+Shift+Left  { move-column-to-workspace-up; }
     Ctrl+Alt+Shift+Right { move-column-to-workspace-down; }
+    Mod+Ctrl+Left  { focus-workspace-up; }
+    Mod+Ctrl+Right { focus-workspace-down; }
     Mod+1 { focus-workspace 1; }
     Mod+2 { focus-workspace 2; }
     Mod+3 { focus-workspace 3; }
@@ -133,8 +135,8 @@ binds {
     Mod+Shift+9 { move-column-to-workspace 9; }
     Mod+Shift+Ctrl+Left  { move-column-to-monitor-left; }
     Mod+Shift+Ctrl+Right { move-column-to-monitor-right; }
-    Mod+Ctrl+Left  { focus-monitor-left; }
-    Mod+Ctrl+Right { focus-monitor-right; }
+    Mod+Alt+Left  { focus-monitor-left; }
+    Mod+Alt+Right { focus-monitor-right; }
 
     // Windows and columns
     Mod+Q repeat=false { close-window; }

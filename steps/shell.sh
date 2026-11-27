@@ -37,7 +37,7 @@ QS_BIN=$OBUNTU_BIN/quickshell
 QS_LINK=$OBUNTU_BIN/qs
 QS_SHELL_DIR=$OBUNTU_DATA/quickshell
 MENU_COMMANDS=$OBUNTU_CONFIG/menu/commands
-MENU_EXAMPLES=(development.toml system.toml)
+MENU_EXAMPLES=(development.toml keybinds.toml services.toml system.toml)
 
 QUICKSHELL_COMMIT=${OBUNTU_QUICKSHELL_COMMIT:-$QUICKSHELL_COMMIT}
 
@@ -118,22 +118,39 @@ shell_step_build() {
   } >>"$OBUNTU_LOG" 2>&1 || {
     err "the Quickshell build failed; the end of the log:"; tail -n 20 "$OBUNTU_LOG" >&2; return 1; }
   # Stripped: 5 MB instead of 160, which halves the start-up of every
-  # `qs ipc` call (and so the time from Alt+Space to the launcher).
+  # `qs ipc` call (and so the time from Super+Space to the launcher).
   install -s -m 755 -T -- "$QS_SRC/build/src/quickshell" "$QS_BIN"
   ln -sfn -- "$QS_BIN" "$QS_LINK"
   journal_done
   "$QS_BIN" --version 2>/dev/null | head -n 1 | sed 's/^/  /'
 }
 
+# The example command files that need writing: missing ones, and older
+# copies you haven't edited (still what Obuntu last wrote there). A file you
+# changed is never replaced.
+shell_examples_todo() {
+  local f dest have
+  for f in "${MENU_EXAMPLES[@]}"; do
+    dest=$MENU_COMMANDS/$f
+    if [[ ! -e $dest ]]; then printf '%s\n' "$f"; continue; fi
+    have=$(sha256_of "$dest")
+    [[ $have == "$(sha256_of "$OBUNTU_SOURCE/quickshell/examples/commands/$f")" ]] && continue
+    [[ $have == "$(journal_last_sha "$dest")" ]] && printf '%s\n' "$f"
+  done
+}
+shell_step_examples() {
+  local f
+  j_mkdir "$MENU_COMMANDS"
+  while IFS= read -r f; do
+    [[ -n $f ]] && j_write "$OBUNTU_SOURCE/quickshell/examples/commands/$f" "$MENU_COMMANDS/$f"
+  done < <(shell_examples_todo)
+}
+
 shell_step_files() {
   local f
   j_link "$OBUNTU_SOURCE/quickshell" "$QS_SHELL_DIR"
   j_link "$OBUNTU_SOURCE/bin/obuntu-menu" "$OBUNTU_BIN/obuntu-menu"
-  # The example command files, unless you already have files of that name.
-  j_mkdir "$MENU_COMMANDS"
-  for f in "${MENU_EXAMPLES[@]}"; do
-    [[ -e $MENU_COMMANDS/$f ]] || j_write "$OBUNTU_SOURCE/quickshell/examples/commands/$f" "$MENU_COMMANDS/$f"
-  done
+  shell_step_examples
   # The launcher's palette: a session already themed has it; otherwise render it.
   if [[ ! -f $OBUNTU_CONFIG/current/palette.json && -x $OBUNTU_BIN/theme-refresh ]]; then
     "$OBUNTU_BIN/theme-refresh" >>"$OBUNTU_LOG" 2>&1 || warn "could not render the launcher's colors yet; theme-set does it"
