@@ -83,6 +83,30 @@ Scope {
         precision: SystemClock.Minutes
     }
 
+    // 12-hour (AM/PM) or 24-hour clock; double-click the clock to switch.
+    // Kept in ~/.local/state/obuntu/bar.json so it survives a restart.
+    property bool clock24h: false
+    readonly property string statePath: (Quickshell.env("XDG_STATE_HOME")
+        || (Quickshell.env("HOME") + "/.local/state")) + "/obuntu/bar.json"
+    FileView {
+        id: stateFile
+        path: bar.statePath
+        printErrors: false
+        atomicWrites: true
+        onLoaded: {
+            try {
+                const s = JSON.parse(text());
+                if (s && typeof s.clock24h === "boolean") bar.clock24h = s.clock24h;
+            } catch (e) {
+                console.warn("bar.json is damaged; using the 12-hour clock");
+            }
+        }
+    }
+    function toggleClockFormat() {
+        clock24h = !clock24h;
+        stateFile.setText(JSON.stringify({ clock24h: clock24h }) + "\n");
+    }
+
     // For checking the look without a screenshot tool: saves the first
     // output's bar as a PNG.
     IpcHandler {
@@ -207,11 +231,16 @@ Scope {
             Text {
                 textFormat: Text.PlainText
                 anchors.centerIn: parent
-                text: Qt.formatDateTime(clock.date, "ddd d MMM   HH:mm")
+                text: Qt.formatDateTime(clock.date, bar.clock24h ? "ddd d MMM   HH:mm" : "ddd d MMM   h:mm AP")
                 font.family: Theme.font
                 font.pixelSize: 13
                 font.bold: true
                 color: Theme.barText
+
+                MouseArea {
+                    anchors.fill: parent
+                    onDoubleClicked: bar.toggleClockFormat()
+                }
             }
 
             // ---- Right: volume, network, battery ----

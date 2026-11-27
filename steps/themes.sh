@@ -20,7 +20,7 @@ THEME_TIMER=obuntu-theme-update.timer
 GHOSTTY_LINE='config-file = ?"~/.config/obuntu/current/ghostty.conf"'
 # Ghostty's look, set only where your config doesn't set the key already: a
 # translucent, blurred background like Kadomo's, and a slightly smaller font.
-GHOSTTY_SETTINGS=("background-opacity|0.75" "background-blur|20" "font-size|11")
+GHOSTTY_SETTINGS=("background-opacity|0.75" "background-blur|20" "font-size|10")
 NVIM_LUA_LINES='vim.o.termguicolors = true
 pcall(vim.cmd.colorscheme, "obuntu")'
 NVIM_VIM_LINES='set termguicolors
@@ -73,7 +73,7 @@ themes_todo() {
   [[ -f $SYSTEMD_USER/$THEME_TIMER ]] || echo "timer|$SYSTEMD_USER/$THEME_TIMER: look for new themes once a day"
   [[ -s $OBUNTU_CFG/current-theme ]] || echo "theme|apply the first theme to $OBUNTU_CURRENT/"
   f=$(ghostty_config_file); has_block "$f" || echo "ghostty|$f: add config-file for the theme's colors"
-  [[ -n $(ghostty_unset_settings "$f") ]] && echo "ghostty|$f: translucent background, font size 11"
+  [[ -n $(ghostty_unset_settings "$f") ]] && echo "ghostty|$f: translucent background, font size 10"
   if command -v nvim >/dev/null; then
     [[ -L $XDG_CFG/nvim/colors/obuntu.lua ]] || echo "neovim|$XDG_CFG/nvim/colors/obuntu.lua: link to the theme's colorscheme"
     if [[ -d $XDG_CFG/nvim/lua/plugins ]]; then

@@ -141,6 +141,7 @@ JetBrainsMono Nerd Font:
 
 - left: the Obuntu button (opens the launcher), then that output's niri
   workspaces, the focused one highlighted. Click one to go there.
-- centre: the clock. Hover it for the date.
+- centre: the clock. Double-click it to switch between 12-hour (AM/PM)
+  and 24-hour time; the choice is kept in `~/.local/state/obuntu/bar.json`.
 - right: volume (PipeWire; scroll to change it, click to mute), network
   (NetworkManager), battery (UPower; hidden on a machine without one).
