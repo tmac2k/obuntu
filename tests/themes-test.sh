@@ -40,7 +40,8 @@ before=$(snapshot)
 "$repo/install.sh" --only themes --yes >"$TMP/install.log" 2>&1
 check "install succeeds" '[[ $? == 0 ]] || { tail -20 "$TMP/install.log"; false; }'
 check "Ghostty reads the theme" 'grep -q "obuntu/current/ghostty.conf" "$H/.config/ghostty/config.ghostty"'
-check "Ghostty keeps its own settings" 'grep -q "font-size = 13" "$H/.config/ghostty/config.ghostty"'
+check "Ghostty keeps its own settings" 'grep -q "font-size = 13" "$H/.config/ghostty/config.ghostty" && ! grep -q "font-size = 11" "$H/.config/ghostty/config.ghostty"'
+check "Ghostty is translucent" 'grep -qx "background-opacity = 0.75" "$H/.config/ghostty/config.ghostty"'
 check "Neovim colorscheme linked" '[[ -L $H/.config/nvim/colors/obuntu.lua ]]'
 check "Neovim selects it" 'grep -q "colorscheme, \"obuntu\"" "$H/.config/nvim/init.lua"'
 check "Vim colorscheme linked" '[[ -L $H/.vim/colors/obuntu.vim ]]'

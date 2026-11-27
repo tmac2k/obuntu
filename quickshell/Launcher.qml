@@ -231,7 +231,7 @@ Scope {
             height: column.implicitHeight + 24
             anchors.horizontalCenter: parent.horizontalCenter
             y: Math.round(parent.height * 0.18)
-            radius: 12
+            radius: 0
             color: Theme.background
             border.width: 2
             border.color: Theme.border
@@ -250,7 +250,7 @@ Scope {
                 Rectangle {
                     width: parent.width
                     height: 48
-                    radius: 8
+                    radius: 0
                     color: Theme.backgroundLight
 
                     Row {
@@ -274,7 +274,7 @@ Scope {
                                 anchors.verticalCenter: parent.verticalCenter
                                 height: 26
                                 width: crumb.implicitWidth + 16
-                                radius: 6
+                                radius: 0
                                 color: Theme.accent
                                 Text {
                                     textFormat: Text.PlainText
@@ -395,12 +395,12 @@ Scope {
                         Rectangle {
                             anchors.fill: parent
                             visible: !row.heading
-                            radius: 8
+                            radius: 0
                             color: row.current ? Theme.selection : "transparent"
                             Rectangle {
                                 visible: row.current
                                 width: 3
-                                radius: 2
+                                radius: 0
                                 height: parent.height - 16
                                 anchors.verticalCenter: parent.verticalCenter
                                 color: Theme.accent

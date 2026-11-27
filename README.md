@@ -50,7 +50,7 @@ The installer has four categories, all on by default:
 | Category | Installs |
 | --- | --- |
 | `session` | niri, built from source, as a second login-screen session |
-| `extras` | Ghostty, btop, htop, Neovim, Vim, Starship, fzf (apt) and JetBrainsMono Nerd Font |
+| `extras` | Ghostty, btop, htop, Neovim, Vim, Starship, fzf (apt) and JetBrainsMono Nerd Font, made the default font |
 | `themes` | the theme manager, and every themed app wired to it. Always makes sure Ghostty is installed |
 | `shell` | Quickshell, built from source into `~/.local/bin`, running the launcher and the top bar (workspaces, clock, volume, network, battery) |
 
@@ -80,7 +80,7 @@ One `theme-set` recolors, without restarting anything:
 | Starship | `STARSHIP_CONFIG` in `~/.bashrc` points at the theme's `starship.toml` | the next prompt |
 | niri | `config.kdl` includes the theme's `niri-colors.kdl` (focus ring in the accent) | niri reloads it |
 | mako, wallpaper | `mako -c`, `swaybg` | reloaded, in the niri session only |
-| GNOME | only with `OBUNTU_GNOME_SYNC=1` in `~/.config/obuntu/config` (off by default): dark or light | `gsettings` |
+| GNOME | only with `OBUNTU_GNOME_SYNC=1` in `~/.config/obuntu/config` (off by default): dark or light, and JetBrainsMono Nerd Font as GNOME's UI, document, monospace and title bar fonts | `gsettings` |
 
 Rendering happens in both sessions, so Ghostty and the editors match in GNOME
 too; programs of the niri session are only touched inside it. VS Code isn't in
@@ -132,7 +132,10 @@ In your home folder: `~/.config/niri/config.kdl`,
 `~/.config/xdg-desktop-portal/niri-portals.conf`, `~/.config/obuntu/`,
 `~/.local/share/obuntu/` (with the downloaded themes), the daily update timer in
 `~/.config/systemd/user/`, the commands in `~/.local/bin/`, the Nerd Font in
-`~/.local/share/fonts/obuntu-jetbrainsmono-nerd/`, Quickshell in
+`~/.local/share/fonts/obuntu-jetbrainsmono-nerd/`, the fontconfig file that
+makes it the default sans-serif, serif and monospace font
+(`~/.config/fontconfig/conf.d/50-obuntu-nerd-font.conf`; apps that name their
+own font, like GNOME's UI, keep it), Quickshell in
 `~/.local/bin/`, and the build cache and the installer's gum in
 `~/.cache/obuntu/`. In the themed apps' own configs, only a marked block of
 lines, a link, or a single setting, which uninstall takes back out even if you

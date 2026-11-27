@@ -1,8 +1,10 @@
 # Obuntu settings. KEY=value lines; read with sed, never run as a script.
 
 # 1 lets theme-set switch GNOME between dark and light to match the theme
-# (org.gnome.desktop.interface color-scheme). Off by default: GNOME is
-# never changed unless you turn this on. Uninstall puts the old value back.
+# (org.gnome.desktop.interface color-scheme) and set GNOME's interface,
+# document, monospace and title bar fonts to JetBrainsMono Nerd Font (each
+# keeps its size). GTK apps in niri read these too. Off by default: GNOME is
+# never changed unless you turn this on. Uninstall puts the old values back.
 OBUNTU_GNOME_SYNC=0
 
 # The apps that follow the theme. Remove one to leave it alone.

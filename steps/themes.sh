@@ -18,6 +18,9 @@ SYSTEMD_USER=$XDG_CFG/systemd/user
 THEME_TIMER=obuntu-theme-update.timer
 
 GHOSTTY_LINE='config-file = ?"~/.config/obuntu/current/ghostty.conf"'
+# Ghostty's look, set only where your config doesn't set the key already: a
+# translucent, blurred background like Kadomo's, and a slightly smaller font.
+GHOSTTY_SETTINGS=("background-opacity|0.75" "background-blur|20" "font-size|11")
 NVIM_LUA_LINES='vim.o.termguicolors = true
 pcall(vim.cmd.colorscheme, "obuntu")'
 NVIM_VIM_LINES='set termguicolors
@@ -45,6 +48,11 @@ ghostty_config_file() {
   done
   printf '%s' "$XDG_CFG/ghostty/config.ghostty"
 }
+# The GHOSTTY_SETTINGS entries whose key FILE doesn't set yet.
+ghostty_unset_settings() {
+  local s
+  for s in "${GHOSTTY_SETTINGS[@]}"; do conf_get "$1" "${s%%|*}" >/dev/null || printf '%s\n' "$s"; done
+}
 nvim_init() {
   if [[ -f $XDG_CFG/nvim/init.vim && ! -f $XDG_CFG/nvim/init.lua ]]; then printf '%s' "$XDG_CFG/nvim/init.vim"
   else printf '%s' "$XDG_CFG/nvim/init.lua"
@@ -65,6 +73,7 @@ themes_todo() {
   [[ -f $SYSTEMD_USER/$THEME_TIMER ]] || echo "timer|$SYSTEMD_USER/$THEME_TIMER: look for new themes once a day"
   [[ -s $OBUNTU_CFG/current-theme ]] || echo "theme|apply the first theme to $OBUNTU_CURRENT/"
   f=$(ghostty_config_file); has_block "$f" || echo "ghostty|$f: add config-file for the theme's colors"
+  [[ -n $(ghostty_unset_settings "$f") ]] && echo "ghostty|$f: translucent background, font size 11"
   if command -v nvim >/dev/null; then
     [[ -L $XDG_CFG/nvim/colors/obuntu.lua ]] || echo "neovim|$XDG_CFG/nvim/colors/obuntu.lua: link to the theme's colorscheme"
     if [[ -d $XDG_CFG/nvim/lua/plugins ]]; then
@@ -158,6 +167,11 @@ themes_step_ghostty() {
   j_block "$f" "#" "# Colors from the current Obuntu theme (theme-set changes them live).
 $GHOSTTY_LINE"
   ok "Ghostty reads the theme ($f)"
+  local s
+  while IFS= read -r s; do
+    [[ -n $s ]] && j_conf_set "$f" "${s%%|*}" "${s#*|}"
+  done < <(ghostty_unset_settings "$f")
+  ok "Ghostty: translucent background and font size (keys you set yourself are kept)"
 }
 
 themes_step_editors() {

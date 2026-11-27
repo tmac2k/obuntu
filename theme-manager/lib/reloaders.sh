@@ -90,21 +90,45 @@ reload_wallpaper() {
   setsid -f "$bin" wallpaper >/dev/null 2>&1 </dev/null || warn "theme: could not restart the wallpaper"
 }
 
-# GNOME's dark/light preference, only with OBUNTU_GNOME_SYNC=1 in
-# ~/.config/obuntu/config (off by default). The value from before the first
-# change is kept, and uninstall.sh puts it back.
+# GNOME's dark/light preference and its fonts, only with OBUNTU_GNOME_SYNC=1
+# in ~/.config/obuntu/config (off by default). The value of each key from
+# before its first change is kept, and uninstall.sh puts it back.
 GNOME_BEFORE="${XDG_STATE_HOME:-$HOME/.local/state}/obuntu/gnome-sync.before"
+GNOME_FONT_FAMILY="JetBrainsMono Nerd Font"
+# The font keys GNOME (and GTK apps in niri, through the settings portal)
+# read. Each keeps its size; only the family changes.
+GNOME_FONT_KEYS=(
+  "org.gnome.desktop.interface font-name"
+  "org.gnome.desktop.interface document-font-name"
+  "org.gnome.desktop.interface monospace-font-name"
+  "org.gnome.desktop.wm.preferences titlebar-font"
+)
+
+# gnome_set SCHEMA KEY VALUE: set one key, keeping the value from before.
+gnome_set() {
+  local schema=$1 key=$2 want=$3 now
+  now=$(gsettings get "$schema" "$key" 2>/dev/null) || return 0
+  [[ $now == "$want" ]] && return 0
+  mkdir -p "$(dirname "$GNOME_BEFORE")"
+  awk -F'\t' -v s="$schema" -v k="$key" '$1 == s && $2 == k { f = 1 } END { exit !f }' "$GNOME_BEFORE" 2>/dev/null ||
+    printf '%s\t%s\t%s\n' "$schema" "$key" "$now" >>"$GNOME_BEFORE"
+  gsettings set "$schema" "$key" "$want"
+}
+
 # reload_gnome [dark|light]: GNOME's color scheme to match the theme (or the
-# mode given, for theme-dark-mode). Only with OBUNTU_GNOME_SYNC=1.
+# mode given, for theme-dark-mode), and the Nerd Font as its UI font. Only
+# with OBUNTU_GNOME_SYNC=1.
 reload_gnome() {
   [[ $(setting OBUNTU_GNOME_SYNC 0) == 1 ]] || return 0
   command -v gsettings >/dev/null || return 0
-  local mode want key=color-scheme schema=org.gnome.desktop.interface
+  local mode want row schema key now size
   mode=${1:-$(palette_get mode)}
-  case $mode in dark) want="'prefer-dark'" ;; light) want="'default'" ;; *) return 0 ;; esac
-  if [[ ! -f $GNOME_BEFORE ]]; then
-    mkdir -p "$(dirname "$GNOME_BEFORE")"
-    printf '%s\t%s\t%s\n' "$schema" "$key" "$(gsettings get "$schema" "$key")" >"$GNOME_BEFORE"
-  fi
-  [[ $(gsettings get "$schema" "$key") == "$want" ]] || gsettings set "$schema" "$key" "$want"
+  case $mode in dark) want="'prefer-dark'" ;; light) want="'default'" ;; *) want= ;; esac
+  [[ -z $want ]] || gnome_set org.gnome.desktop.interface color-scheme "$want"
+  for row in "${GNOME_FONT_KEYS[@]}"; do
+    read -r schema key <<<"$row"
+    now=$(gsettings get "$schema" "$key" 2>/dev/null) || continue
+    size=$(sed -n "s/^'.* \([0-9][0-9.]*\)'\$/\1/p" <<<"$now")
+    gnome_set "$schema" "$key" "'$GNOME_FONT_FAMILY ${size:-11}'"
+  done
 }
