@@ -1,12 +1,13 @@
 # shellcheck shell=bash disable=SC2034
 # Category "extras": the terminal apps the themes color, and the Nerd Font,
-# which also becomes the default font (a fontconfig file in your home).
+# which becomes the default monospace font (a fontconfig file in your home;
+# sans-serif and serif become Liberation Sans and Serif, as in Omarchy).
 # Each is installed only if missing, and uninstall removes only what Obuntu
 # installed. VS Code is not in Ubuntu's archive (it needs Microsoft's apt
 # source under /etc, or a snap), so Obuntu themes it when you have it but
 # never installs it.
 
-EXTRAS_PACKAGES=(ghostty btop htop neovim vim starship fzf fontconfig xz-utils)
+EXTRAS_PACKAGES=(ghostty btop htop neovim vim starship fzf fonts-liberation fontconfig xz-utils)
 NERDFONT_DIR=${XDG_DATA_HOME:-$HOME/.local/share}/fonts/obuntu-jetbrainsmono-nerd
 FONTCONFIG_SRC=session/fontconfig/50-obuntu-nerd-font.conf
 FONTCONFIG_DEFAULT=${XDG_CONFIG_HOME:-$HOME/.config}/fontconfig/conf.d/50-obuntu-nerd-font.conf
@@ -23,7 +24,7 @@ extras_conflict() { :; }
 extras_root_files() { :; }
 extras_home_files() {
   extras_font_present || printf '%s/ (JetBrainsMono Nerd Font %s)\n' "$NERDFONT_DIR" "$NERDFONT_TAG"
-  extras_default_font_present || printf '%s (the Nerd Font as the default sans-serif, serif and monospace)\n' "$FONTCONFIG_DEFAULT"
+  extras_default_font_present || printf '%s (the Nerd Font as the default monospace, Liberation as sans-serif and serif)\n' "$FONTCONFIG_DEFAULT"
 }
 extras_sudo_commands() {
   local missing
@@ -52,17 +53,18 @@ extras_step_font() {
   fc-cache -f "$NERDFONT_DIR" >>"$OBUNTU_LOG" 2>&1 || true
 }
 
-# The Nerd Font becomes what sans-serif, serif and monospace mean. It does
+# The Nerd Font becomes what monospace means, and Liberation Sans and Serif
+# what sans-serif, serif and system-ui mean (Omarchy's split). It does
 # not touch gsettings: GNOME's own UI fonts change only with OBUNTU_GNOME_SYNC=1
 # (theme-manager's reload_gnome).
 extras_step_default_font() {
-  extras_default_font_present && { ok "JetBrainsMono Nerd Font is already the default font"; return 0; }
+  extras_default_font_present && { ok "JetBrainsMono Nerd Font is already the default monospace font"; return 0; }
   j_write "$OBUNTU_SOURCE/$FONTCONFIG_SRC" "$FONTCONFIG_DEFAULT"
   fc-cache -f >>"$OBUNTU_LOG" 2>&1 || true
 }
 
 EXTRAS_STEPS=(
-  "extras_step_packages|Install Ghostty, btop, htop, Neovim, Vim, Starship and fzf"
+  "extras_step_packages|Install Ghostty, btop, htop, Neovim, Vim, Starship, fzf and Liberation fonts"
   "extras_step_font|Install JetBrainsMono Nerd Font $NERDFONT_TAG"
-  "extras_step_default_font|Make JetBrainsMono Nerd Font the default font"
+  "extras_step_default_font|Make JetBrainsMono Nerd Font the default monospace font"
 )

@@ -50,7 +50,7 @@ The installer has four categories, all on by default:
 | Category | Installs |
 | --- | --- |
 | `session` | niri, built from source, as a second login-screen session |
-| `extras` | Ghostty, btop, htop, Neovim, Vim, Starship, fzf (apt) and JetBrainsMono Nerd Font, made the default font |
+| `extras` | Ghostty, btop, htop, Neovim, Vim, Starship, fzf, Liberation fonts (apt) and JetBrainsMono Nerd Font, made the default monospace font (sans-serif and serif become Liberation Sans and Serif, as in Omarchy) |
 | `themes` | the theme manager, and every themed app wired to it. Always makes sure Ghostty is installed |
 | `shell` | Quickshell, built from source into `~/.local/bin`, running the launcher and the top bar (workspaces, clock, volume, network, battery) |
 
@@ -133,7 +133,8 @@ In your home folder: `~/.config/niri/config.kdl`,
 `~/.local/share/obuntu/` (with the downloaded themes), the daily update timer in
 `~/.config/systemd/user/`, the commands in `~/.local/bin/`, the Nerd Font in
 `~/.local/share/fonts/obuntu-jetbrainsmono-nerd/`, the fontconfig file that
-makes it the default sans-serif, serif and monospace font
+makes it the default monospace font and Liberation Sans and Serif the default
+sans-serif and serif
 (`~/.config/fontconfig/conf.d/50-obuntu-nerd-font.conf`; apps that name their
 own font, like GNOME's UI, keep it), Quickshell in
 `~/.local/bin/`, and the build cache and the installer's gum in
