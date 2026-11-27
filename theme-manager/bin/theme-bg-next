@@ -1,20 +1,37 @@
 #!/usr/bin/env bash
 # obuntu:summary=Show the current theme's next wallpaper, wrapping around after the last.
 #
-# Usage: theme-bg-next
+# Usage: theme-bg-next [--previous | --list]
 #   The wallpapers are the theme's backgrounds/ plus
 #   ~/.config/obuntu/backgrounds/<theme>/, in file name order.
+#   --previous   the one before instead
+#   --list       print them, one per line, with a * before the one shown
 set -euo pipefail
 self=$(readlink -f -- "${BASH_SOURCE[0]}")
 # shellcheck source=../lib/common.sh
 source "$(dirname -- "$self")/../lib/common.sh"
 # shellcheck source=../lib/apply.sh
 source "$LIB/apply.sh"
-case "${1:-}" in -h | --help) sed -n "2,/^set -/p" "$self" | sed "\$d; s/^# \\{0,1\\}//"; exit 0 ;; esac
+direction=next
+case "${1:-}" in
+  -h | --help) sed -n "2,/^set -/p" "$self" | sed "\$d; s/^# \\{0,1\\}//"; exit 0 ;;
+  "") ;;
+  --previous) direction=previous ;;
+  --list) ;;
+  *) die "theme-bg-next: unknown option $1" ;;
+esac
 name="$(current_name)" || die "theme-bg-next: no theme set yet"
+if [[ ${1:-} == --list ]]; then
+  shown="$(readlink "$BG_LINK" 2>/dev/null || true)"
+  while IFS= read -r file; do
+    [[ -n $file ]] || continue
+    if [[ $file == "$shown" ]]; then printf '*\t%s\n' "$file"; else printf ' \t%s\n' "$file"; fi
+  done < <(theme_backgrounds "$name")
+  exit 0
+fi
 [[ -n "$(theme_backgrounds "$name")" ]] || die "theme-bg-next: $(display_name "$name") has no wallpapers (its background color is shown)"
 lock_fd "$STATE/theme.lock" 9
-set_background "$name"
+set_background "$name" "$direction"
 exec 9>&-
 if app_enabled wallpaper; then reload_wallpaper; fi
 readlink "$BG_LINK"

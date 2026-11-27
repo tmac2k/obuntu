@@ -58,6 +58,20 @@ check "Ghostty colors follow" 'grep -qx "background = #282828" "$H/.config/obunt
 check "VS Code colors follow" 'grep -qi "#282828" "$ext"'
 check "btop colors follow" 'grep -q "#ebdbb2" "$H/.config/btop/themes/current.theme"'
 check "Starship colors follow" 'grep -q "^directory = \"#" "$H/.config/obuntu/current/starship.toml"'
+
+# Cycling wallpapers (the launcher's Appearance > Background).
+bgs=$H/.config/obuntu/backgrounds/gruvbox
+mkdir -p "$bgs" && touch "$bgs/a.png" "$bgs/b.png" "$bgs/c.png"
+bg() { readlink "$H/.config/obuntu/current/background"; }
+"$H/.local/bin/theme-bg-next" >/dev/null
+check "theme-bg-next starts at the first" '[[ $(bg) == "$bgs/a.png" ]]'
+"$H/.local/bin/theme-bg-next" >/dev/null
+check "theme-bg-next moves on" '[[ $(bg) == "$bgs/b.png" ]]'
+check "theme-bg-next --list marks the one shown" '[[ $("$H/.local/bin/theme-bg-next" --list) == "$(printf " \t%s\n*\t%s\n \t%s" "$bgs/a.png" "$bgs/b.png" "$bgs/c.png")" ]]'
+"$H/.local/bin/theme-bg-next" --previous >/dev/null
+"$H/.local/bin/theme-bg-next" --previous >/dev/null
+check "theme-bg-next --previous wraps around" '[[ $(bg) == "$bgs/c.png" ]]'
+rm -rf "$H/.config/obuntu/backgrounds"
 check "niri focus ring follows" 'grep -q "active-color \"#d79921\"" "$H/.config/obuntu/current/niri-colors.kdl"'
 
 # What happens after install: apps and you change these files.

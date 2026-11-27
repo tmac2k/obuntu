@@ -146,6 +146,7 @@ Scope {
             return;
         }
         Quickshell.execDetached([Catalog.helper + "/menu-run", item.title].concat(item.argv));
+        if (item.backgrounds) Catalog.refreshBackgrounds();
         if (item.keepOpen) {
             message = item.kind === "theme" ? "Applying " + item.name + "…" : "Ran " + item.title;
             messageTimer.restart();
@@ -489,13 +490,14 @@ Scope {
                             anchors.right: parent.right
                             anchors.rightMargin: 12
                             anchors.verticalCenter: parent.verticalCenter
-                            color: row.modelData.theme && row.modelData.theme === Theme.name ? Theme.accent : Theme.muted
+                            color: (row.modelData.theme && row.modelData.theme === Theme.name) || row.modelData.shown ? Theme.accent : Theme.muted
                             font.family: Theme.font
                             font.pixelSize: 12
                             text: {
                                 const m = row.modelData;
                                 if (m.kind === "category") return "›";
                                 if (m.theme && m.theme === Theme.name) return " current";
+                                if (m.shown) return " current";
                                 if (m.actions && m.actions.length) return m.actions.length + " more ";
                                 if (m.hint) return m.hint;
                                 // A search result from outside this list: where it lives.

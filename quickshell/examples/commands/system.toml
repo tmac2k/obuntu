@@ -5,17 +5,6 @@
 # power, the settings panels, ...) don't need a file.
 
 [[command]]
-id = "theme-next-background"
-title = "Next Wallpaper"
-subtitle = "The current theme's next background"
-category = "appearance"
-order = 5
-keywords = ["background", "wallpaper", "theme"]
-glyph = ""
-exec = "theme-bg-next"
-keep_open = true
-
-[[command]]
 id = "niri-keys"
 title = "Show niri's Key Overlay"
 subtitle = "Every key, over the desktop"

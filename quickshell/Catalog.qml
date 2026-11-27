@@ -9,6 +9,7 @@ import "Fuzzy.js" as Fuzzy
 //   app:<desktop id>   apps, from the .desktop files in the XDG data dirs
 //   cmd:<id>           commands from ~/.config/obuntu/menu/commands/*.toml
 //   theme:<name>       themes, from theme-list --swatches
+//   bg:<file>          the current theme's wallpapers, from theme-bg-next --list
 //   sys:<id> set:<id> look:<id> about:<id>
 //                      built-ins: System, its Settings panels, Appearance, About
 //   key:<id> kb:<id>   Keybinds rows (read only): the launcher's, and the
@@ -33,6 +34,7 @@ Singleton {
     property var commands: []
     property var userCategories: []
     property var themes: []
+    property var backgrounds: []
     property var problems: []
     property var usage: ({})
     // Bumped whenever any list above changes, so views re-rank.
@@ -56,6 +58,7 @@ Singleton {
         cat("appearance", "Appearance", "Themes and dark mode", "", "", 1, "theme look"),
         cat("themes", "Obuntu Themes", "Obuntu's own themes, and yours", "", "appearance", 0, "theme"),
         cat("appearance/omarchy", "Omarchy Themes", "Themes from the Omarchy community", "", "appearance", 0, "omarchy theme community"),
+        cat("appearance/background", "Background", "Cycle or pick the current theme's wallpapers", "", "appearance", 2, "background wallpaper"),
         cat("keybinds", "Keybinds", "Keyboard reference", "", "", 2, "shortcuts keys help"),
         cat("services", "Services", "Background services and daemons", "", "", 3, "daemons background"),
         cat("about", "About", "Obuntu Menu settings and info", "", "", 5, "obuntu launcher preferences reload quit"),
@@ -179,8 +182,14 @@ Singleton {
             + (Theme.name || "none"),
     })
 
+    // "1-synth-scape.jpg" → "Synth scape"
+    function backgroundTitle(file) {
+        const t = file.replace(/^.*\//, "").replace(/\.[^.]*$/, "").replace(/^\d+-/, "").replace(/[-_]+/g, " ").trim();
+        return t ? t.charAt(0).toUpperCase() + t.slice(1) : file;
+    }
+
     readonly property var categories: builtinCategories.concat(userCategories)
-    readonly property var all: categories.concat(builtins, [versionItem], keybinds, apps, commands, themes)
+    readonly property var all: categories.concat(builtins, [versionItem], keybinds, apps, commands, themes, backgrounds)
 
     function find(key) {
         for (const it of all) if (it.key === key) return it;
@@ -209,7 +218,15 @@ Singleton {
         lastRefresh = now;
         if (!commandsProc.running) commandsProc.running = true;
         if (!themesProc.running) themesProc.running = true;
+        refreshBackgrounds();
     }
+    // Also after a wallpaper change: theme-bg-next runs detached, so this
+    // looks again once it has had time to move the link.
+    function refreshBackgrounds() {
+        if (backgroundsProc.running) backgroundsAgain.restart();
+        else backgroundsProc.running = true;
+    }
+    Timer { id: backgroundsAgain; interval: 400; onTriggered: catalog.refreshBackgrounds() }
     Component.onCompleted: { rebuildApps(); refresh(true); }
     Connections {
         target: Theme
@@ -314,6 +331,43 @@ Singleton {
                     });
                 }
                 catalog.themes = list;
+                catalog.revision++;
+            }
+        }
+    }
+
+    Process {
+        id: backgroundsProc
+        command: [catalog.bin + "/theme-bg-next", "--list"]
+        stdout: StdioCollector {
+            onStreamFinished: {
+                const files = [];
+                for (const line of text.split("\n")) {
+                    const tab = line.indexOf("\t");
+                    if (tab < 0 || !line.slice(tab + 1)) continue;
+                    files.push({ file: line.slice(tab + 1), shown: line.slice(0, tab) === "*" });
+                }
+                const list = [];
+                if (files.length) {
+                    const n = files.findIndex(f => f.shown);
+                    const where = (n >= 0 ? (n + 1) + " of " : "") + files.length;
+                    list.push({ key: "bg:next", kind: "builtin", title: "Next Background", glyph: "",
+                                subtitle: where, category: "appearance/background", order: 0,
+                                keywords: "next background wallpaper cycle", keepOpen: true, backgrounds: true,
+                                argv: [catalog.bin + "/theme-bg-next"] });
+                    list.push({ key: "bg:previous", kind: "builtin", title: "Previous Background", glyph: "",
+                                subtitle: where, category: "appearance/background", order: 1,
+                                keywords: "previous back background wallpaper cycle", keepOpen: true, backgrounds: true,
+                                argv: [catalog.bin + "/theme-bg-next", "--previous"] });
+                }
+                files.forEach((f, i) => list.push({
+                    key: "bg:" + f.file, kind: "background", title: catalog.backgroundTitle(f.file),
+                    subtitle: f.file.replace(/^.*\//, ""), glyph: "", icon: "file://" + f.file,
+                    category: "appearance/background", order: 10 + i, shown: f.shown,
+                    keywords: "background wallpaper", keepOpen: true, backgrounds: true,
+                    argv: [catalog.bin + "/theme-bg-set", f.file],
+                }));
+                catalog.backgrounds = list;
                 catalog.revision++;
             }
         }

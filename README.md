@@ -61,7 +61,7 @@ theme-list            # every theme
 theme-update          # download new and updated themes and wallpapers
 theme-set gruvbox     # switch everything, live
 theme-current
-theme-bg-next         # the theme's next wallpaper
+theme-bg-next         # the theme's next wallpaper (--previous, --list)
 theme-pick            # pick in the terminal (fzf)
 theme-refresh         # re-render after editing a template
 theme-color accent    # one color of the current theme

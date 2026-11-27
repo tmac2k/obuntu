@@ -153,11 +153,13 @@ show_background() {
 }
 
 # The next wallpaper of theme $1, wrapping around; the first one when the
-# current wallpaper is not one of the theme's.
+# current wallpaper is not one of the theme's. With $2 = previous, the one
+# before instead (the last one when the current is not the theme's).
 set_background() {
   local name="$1" list current next="" first="" take=0 file
   list="$(theme_backgrounds "$name")"
   if [[ -z "$list" ]]; then show_background ""; return 0; fi
+  [[ ${2:-} == previous ]] && list="$(tac <<<"$list")"
   current="$(readlink "$BG_LINK" 2>/dev/null || true)"
   while IFS= read -r file; do
     [[ -n "$first" ]] || first="$file"
